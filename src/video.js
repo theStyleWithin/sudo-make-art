@@ -272,13 +272,48 @@ function detachAudio() {
 function disposeMedia(id) { const m = media.get(id); if (!m) return; try { m.el.pause?.(); m.el.removeAttribute?.('src'); } catch (e) {} URL.revokeObjectURL(m.url); media.delete(id); }
 
 // ---------- UI: bin, timeline, inspector ----------
+// The media bin is the same library as Sources in Design: previews, folders (one tree for both), drag anything into a folder.
+let binCur = null, binRenaming = null, binUrls = [];
+const F = () => SMA.folders;
+function binDrop(n, target) {
+  n.addEventListener('dragover', ev => { const t = [...ev.dataTransfer.types]; if (!t.some(x => x === 'text/sma-source' || x === 'text/sma-folder' || x === 'Files')) return; ev.preventDefault(); n.classList.add('over'); });
+  n.addEventListener('dragleave', () => n.classList.remove('over'));
+  n.addEventListener('drop', ev => {
+    n.classList.remove('over'); const sid = ev.dataTransfer.getData('text/sma-source'), fid = ev.dataTransfer.getData('text/sma-folder'), files = [...ev.dataTransfer.files];
+    if (!sid && !fid && !files.length) return; ev.preventDefault(); ev.stopPropagation();
+    if (sid) F().moveSource(sid, target); else if (fid) F().moveFolder(fid, target); else SMA.addFilesIn(files, target);
+  });
+}
 function renderBin() {
-  const box = $('#v-binlist'); box.textContent = '';
-  const list = SMA.getSources().filter(s => s.kind !== 'font'); // fonts live in the same library but are not video media
-  if (!list.length) box.innerHTML = '<p class="hint">Add videos, audio or images. They stay in your library.</p>';
-  list.forEach(s => {
-    const d = document.createElement('div'); d.className = 'src'; d.title = s.name;
-    const ic = { video: '🎞', audio: '♪', image: '🖼' }[s.kind]; d.append(Object.assign(document.createElement('div'), { className: 'ico', textContent: ic }));
+  binUrls.forEach(u => URL.revokeObjectURL(u)); binUrls = [];
+  const box = $('#v-binlist'), crumbs = $('#v-crumbs'); box.textContent = ''; crumbs.textContent = '';
+  binCur = F().valid(binCur);
+  const all = SMA.getSources().filter(s => s.kind !== 'font'), allF = F().all(); // fonts live in the same library but are not video media
+  const subs = allF.filter(f => (F().valid(f.parent) || null) === binCur).sort((a, b) => a.name.localeCompare(b.name)), files = all.filter(s => F().valid(s.folder) === binCur);
+  if (binCur || allF.length) {
+    const chain = []; for (let f = F().of(binCur), n = 0; f && n < 99; f = F().of(f.parent), n++) chain.unshift(f);
+    [{ id: null, name: 'Library' }, ...chain].forEach((f, i, arr) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = f.name; b.className = 'crumb' + (i === arr.length - 1 ? ' on' : ''); b.onclick = () => { binCur = f.id; renderBin(); }; binDrop(b, f.id); crumbs.append(b); if (i < arr.length - 1) crumbs.append(' › '); });
+  }
+  if (!all.length && !allF.length) { box.innerHTML = '<p class="hint">Add videos, audio or images, or drop them here. They stay in your library. Use + Folder to organise them, and drag anything into a folder.</p>'; return; }
+  if (!subs.length && !files.length) box.innerHTML = '<p class="hint">This folder is empty. Drag media or folders here, or drop files from your computer.</p>';
+  subs.forEach(f => {
+    const d = document.createElement('div'); d.className = 'src fld'; d.draggable = true; d.title = f.name + ' (click to open, drag to move)';
+    d.ondragstart = ev => { ev.dataTransfer.setData('text/sma-folder', f.id); ev.dataTransfer.effectAllowed = 'move'; };
+    d.append(Object.assign(document.createElement('div'), { className: 'ico', textContent: '📁' }));
+    const count = all.filter(x => x.folder === f.id).length + allF.filter(x => x.parent === f.id).length;
+    if (binRenaming === f.id) { const i = document.createElement('input'); i.value = f.name; i.className = 'rn'; i.maxLength = 60;
+      const done = ok => { if (binRenaming !== f.id) return; binRenaming = null; if (ok) F().rename(f.id, i.value); else renderBin(); };
+      i.onkeydown = ev => { if (ev.key === 'Enter') done(true); else if (ev.key === 'Escape') done(false); ev.stopPropagation(); }; i.onblur = () => done(true); i.onclick = ev => ev.stopPropagation(); d.append(i); setTimeout(() => { i.focus(); i.select(); }, 0); }
+    else { const n = document.createElement('small'); n.textContent = f.name + ' · ' + count; n.ondblclick = ev => { ev.stopPropagation(); binRenaming = f.id; renderBin(); }; d.append(n); }
+    const r = Object.assign(document.createElement('button'), { className: 'x r', textContent: '✎', title: 'Rename folder' }); r.onclick = ev => { ev.stopPropagation(); binRenaming = f.id; renderBin(); };
+    const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '×', title: 'Delete folder (its contents move up; nothing in it is deleted)' }); x.onclick = ev => { ev.stopPropagation(); F().remove(f.id); };
+    d.onclick = () => { if (binRenaming !== f.id) { binCur = f.id; renderBin(); } }; binDrop(d, f.id); d.append(r, x); box.append(d);
+  });
+  files.forEach(s => {
+    const d = document.createElement('div'); d.className = 'src'; d.title = s.name; d.draggable = true;
+    d.ondragstart = ev => { ev.dataTransfer.setData('text/sma-source', s.id); ev.dataTransfer.effectAllowed = 'copyMove'; };
+    if (s.kind === 'image' || s.kind === 'video') { const u = URL.createObjectURL(s.blob); binUrls.push(u); const m = document.createElement(s.kind === 'image' ? 'img' : 'video'); m.src = u + (s.kind === 'video' ? '#t=0.1' : ''); m.muted = true; m.preload = 'metadata'; m.draggable = false; d.append(m); }
+    else d.append(Object.assign(document.createElement('div'), { className: 'ico', textContent: s.kind === 'audio' ? '♪' : '📝' }));
     d.append(Object.assign(document.createElement('small'), { textContent: s.name })); d.onclick = () => addFromSource(s.id);
     if (s.kind === 'image') { const ov = Object.assign(document.createElement('button'), { className: 'x', textContent: 'Overlay', title: 'Place this image on top of the video (for a logo or watermark)' }); ov.onclick = ev => { ev.stopPropagation(); addOverlay(s.id); }; d.append(ov); }
     box.append(d);
@@ -564,7 +599,8 @@ canvas.addEventListener('contextmenu', ev => { ev.preventDefault(); const r = ca
   if (hit) { sel = hit.id; renderTimeline(); renderProps(); }
   window.SMA_CTX && SMA_CTX.show(ev.clientX, ev.clientY, (() => { const here = { label: 'Add text here', fn: () => { addText(); const n = find(sel); if (n) { n.x = x / project.w; n.y = y / project.h; draw(); save(); renderProps(); } } }; return hit ? [here, 'sep', { label: 'Delete', hint: 'Del', danger: true, fn: del }] : [here]; })());  });
 $('#v-split').onclick = split; $('#v-del').onclick = del; $('#v-addtext').onclick = addText;
-$('#v-add').onclick = () => { const f = $('#file'); f.accept = 'video/*,audio/*,image/*'; f.multiple = true; f.value = ''; f.onchange = () => { SMA.addFiles([...f.files]); f.multiple = false; }; f.click(); };
+$('#v-newfolder').onclick = () => { const f = F().make(binCur); binRenaming = f.id; renderBin(); };
+$('#v-add').onclick = () => { const f = $('#file'); f.accept = 'video/*,audio/*,image/*'; f.multiple = true; f.value = ''; f.onchange = () => { SMA.addFilesIn([...f.files], binCur); f.multiple = false; }; f.click(); };
 $('#v-zoom').oninput = e => { pps = +e.target.value; renderTimeline(); };
 $('#v-export').onchange = e => { const k = e.target.value; e.target.value = ''; if (k) startExport(k); };
 if (window.sma?.exportVideo) { $('#v-export').add(new Option('MP4 (fast, desktop)', 'mp4')); }
