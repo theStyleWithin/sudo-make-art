@@ -725,3 +725,8 @@ body.chara-mode main,body.chara-mode footer,body.chara-mode #pages,body.chara-mo
 @media(max-width:820px){.ch-grid{grid-template-columns:1fr}.ch-row3{grid-template-columns:1fr}.ch-tiles{grid-template-columns:1fr}.ch-dock{display:none}}
 
 .h-aright{display:flex;gap:8px;align-items:center}#h-acrumbs{margin-top:10px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}#h-acrumbs:empty{display:none}#h-acrumbs .crumb{background:none;border:0;color:inherit;padding:2px 6px;border-radius:6px;cursor:pointer;opacity:.75}#h-acrumbs .crumb.on{opacity:1;font-weight:600}#h-acrumbs .crumb.over,.card2.over{outline:2px dashed var(--acc);outline-offset:2px}.card2 .x.r{right:44px}.card2 input.rn{width:100%;box-sizing:border-box}
+/* Text Grab queue */
+#tg-qdlg{width:min(640px,94vw);max-height:84vh;background:#222430;color:#e8e8f0;border:1px solid #3a3d4d;border-radius:10px;padding:18px 20px}#tg-qdlg::backdrop{background:#0009}#tg-qdlg h3{margin:0 0 8px}
+#tg-qdlg .tg-row{display:flex;gap:8px;align-items:center;margin-top:10px}.tg-qlist{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;margin-top:8px}
+.tg-qrow{border:1px solid #3a3d4d;border-radius:8px;padding:8px 10px;background:#1b1d27}.tg-qtxt{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,monospace;max-height:110px;overflow:hidden}
+.tg-qbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}.tg-qbar small{opacity:.6;margin-right:auto}

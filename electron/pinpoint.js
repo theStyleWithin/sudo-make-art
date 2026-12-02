@@ -13,7 +13,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function start(sender, opts) {
   const textMode = !!(opts && opts.mode === 'text'); // Text Grab: hand back the picked region, save nothing
   if (active) throw new Error('A screenshot is already open. Press Esc in it first.');
-  const parent = BrowserWindow.fromWebContents(sender), disp = parent ? screen.getDisplayMatching(parent.getBounds()) : screen.getPrimaryDisplay();
+  // started from the tray or a shortcut there may be no page to ask from: then the window given in opts (if any) is hidden, and the screen under the pointer is used
+  const parent = sender ? BrowserWindow.fromWebContents(sender) : (opts && opts.parent) || null, disp = parent && !parent.isDestroyed() ? screen.getDisplayMatching(parent.getBounds()) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   active = true; const wasVisible = !!(parent && parent.isVisible());
   try {
     if (parent && wasVisible) { parent.hide(); await wait(450); } // out of the way, so the picture shows what is behind the app

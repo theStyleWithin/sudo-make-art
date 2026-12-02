@@ -67,7 +67,7 @@ function menu() {
     { type: 'separator' },
     { label: 'Settings', click: () => { showWindow(); send('settings'); } },
     { type: 'separator' },
-    { label: 'Text Grab (copy text from the screen)', click: () => send('textgrab') },
+    { label: 'Text Grab (copy text from the screen)  Ctrl+Alt+G', click: () => require('./textgrab').fromTray() },
     { label: 'Open', submenu: modes.map(([m, l]) => ({ label: l, click: () => { showWindow(); send('mode', { mode: m }); } })) },
     { label: 'New design…', click: () => { showWindow(); send('newdesign'); } },
     { type: 'separator' },
@@ -119,5 +119,5 @@ function register() {
   ipcMain.handle('tray:toast', (e, t, b) => { toast(String(t || 'Sudo Make Art').slice(0, 80), String(b || '').slice(0, 300)); return true; });
   app.on('before-quit', () => { quitting = true; });
 }
-module.exports = { register, attach, onLive, toast, showWindow, refreshMenu: () => refresh(), isHidden: () => !alive() || !win.isVisible() };
+module.exports = { register, attach, onLive, toast, showWindow, getWindow: () => (alive() ? win : null), refreshMenu: () => refresh(), isHidden: () => !alive() || !win.isVisible() };
 if (process.env.SMA_TEST) global.__smaTray = { state: () => ({ hasTray: !!tray, prefs: { ...prefs }, visible: alive() && win.isVisible(), destroyed: !alive() }), cmd: send, onLive, menuLabels: () => (tray ? menu().items.map(i => i.label) : []), click: label => { const it = menu().items.find(i => i.label === label); if (it && it.click) { it.click(); return true; } return false; }, toggle: () => toggleWindow(), show: () => showWindow(), winState: () => (alive() ? { visible: win.isVisible(), minimized: win.isMinimized(), focused: win.isFocused(), fullscreen: win.isFullScreen() } : null) }; // for the automated tests only
