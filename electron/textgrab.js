@@ -56,4 +56,4 @@ function register() {
   app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (err) { /* nothing to do */ } });
 }
 module.exports = { register, fromTray, grab, list: () => load().slice() };
-if (process.env.SMA_TEST) global.__smaTextgrab = { fromTray };
+if (process.env.SMA_TEST) global.__smaTextgrab = { fromTray, raw: () => grab(null, mainWin(), "tray").then(r => "ok " + JSON.stringify(r && r.entry ? "entry" : r), e => "ERR " + e.message) };

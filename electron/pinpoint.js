@@ -69,4 +69,4 @@ function register() {
   ipcMain.handle('pinpoint:start', (e, opts) => start(e.sender, opts));
   ipcMain.handle('pinpoint:save', (e, dataUrl, prefix) => { const m = /^data:image\/png;base64,(.+)$/.exec(String(dataUrl || '')); if (!m || m[1].length > 80e6) throw new Error('No picture to save.'); return { path: writePng(Buffer.from(m[1], 'base64'), /^[A-Za-z]{2,12}$/.test(prefix) ? prefix : 'Picture') }; });
 }
-module.exports = { register, desktopShot, writePng };
+module.exports = { register, start, desktopShot, writePng };
