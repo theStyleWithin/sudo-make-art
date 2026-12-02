@@ -140,9 +140,10 @@ const onKey = ev => { if (ev.key === 'Escape' && ov) { ev.stopPropagation(); clo
 function close() { document.removeEventListener('keydown', onKey, true); if (ov) { ov.remove(); ov = null; } }
 function openSettings(tab) {
   if (!I.me()) return; close();
+  const ALL = TABS.concat((window.SMA_SETTINGS_TABS || []).map(t => [t.id, t.label, b => t.render(b)])); // other modules (such as Home quotes) add their own tabs
   const body = h('div', { class: 'set-body' }), bar = h('div', { class: 'set-tabs', role: 'tablist' });
-  const show = id => { [...bar.children].forEach(b => { const on = b.dataset.tab === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); body.replaceChildren(); (TABS.find(t => t[0] === id) || TABS[0])[2](body); };
-  TABS.forEach(([id, label]) => bar.append(h('button', { type: 'button', role: 'tab', 'data-tab': id, onclick: () => show(id) }, label)));
+  const show = id => { [...bar.children].forEach(b => { const on = b.dataset.tab === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); body.replaceChildren(); (ALL.find(t => t[0] === id) || ALL[0])[2](body); };
+  ALL.forEach(([id, label]) => bar.append(h('button', { type: 'button', role: 'tab', 'data-tab': id, onclick: () => show(id) }, label)));
   ov = h('div', { class: 'acct-modal', id: 'acct-settings-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Settings' }, h('div', { class: 'acct-wrap' }, h('div', { class: 'acct-card set-card' }, h('div', { class: 'set-head' }, h('h2', {}, 'Settings'), h('button', { type: 'button', class: 'set-x', 'aria-label': 'Close settings', onclick: close }, '✕')), bar, body)));
   ov.addEventListener('mousedown', ev => { if (ev.target === ov) close(); }); document.addEventListener('keydown', onKey, true);
   document.body.append(ov); show(tab || 'account'); const f = bar.querySelector('.on'); if (f) f.focus();
