@@ -135,7 +135,41 @@ function account(body) {
     h('p', { class: 'acct-hint left' }, 'Each account has its own projects, library, folders and settings. Removing an account deletes all of them from this computer.'));
 }
 
-const TABS = [['account', 'Account', account], ['security', 'Security', security], ['decos', 'Decorations', decorations]];
+// ---------- Gallery: the nameplates, avatar decorations and banners from the author's Anti-Social app (src/decolib.js, loaded when this tab opens) ----------
+function gallery(body) {
+  const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let animate = !reduce, D = null; const cache = {}, msg = h('p', { class: 'set-msg', role: 'status' }), box = h('div', { class: 'gal' });
+  const say = (t, bad) => { msg.textContent = t; msg.className = 'set-msg' + (bad ? ' bad' : ''); };
+  const uri = svg => 'data:image/svg+xml,' + encodeURIComponent(svg);
+  const art = () => cache[animate] || (cache[animate] = D.buildArt(animate));
+  const load = () => D ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'src/decolib.js'; sc.onload = () => { D = window.SMA_DECOLIB; D ? res() : rej(new Error('The gallery did not load.')); }; sc.onerror = () => rej(new Error('The gallery could not be loaded.')); document.head.append(sc); });
+  const KIND = { plate: 'plate', wreath: 'wreath', bg: 'banner' }, LISTS = () => ({ plate: D.PLATES, wreath: D.WREATHS, bg: D.BACKGROUNDS });
+  const use = (kind, svg, label) => { const r = window.SMA_ACCOUNTS.setDeco(kind, uri(svg)); if (!r.ok) { say(r.error, true); return false; } say(`${cap(r.what)} set: ${label}.`); return true; };
+  const tile = (k, id, locked, season) => {
+    const info = LISTS()[k].find(x => x.id === id) || { name: id, blurb: '' }, svg = k === 'bg' ? art().bg[id] : art()[k][id]; if (!svg) return null;
+    const pic = k === 'wreath' ? h('span', { class: 'gal-av' }, h('span', { class: 'gal-face' }), h('img', { src: uri(svg), alt: '', class: 'gal-wr' })) : h('img', { src: uri(svg), alt: '', class: 'gal-' + k });
+    return h('div', { class: 'gal-tile ' + k + (locked ? ' locked' : ''), title: info.blurb || '' }, pic, h('b', {}, info.name), h('small', {}, locked ? '\u{1F512} Opens ' + D.opensLabel(season) : (info.blurb || '')),
+      h('button', { type: 'button', disabled: locked, onclick: () => use(KIND[k], svg, info.name) }, 'Use'));
+  };
+  const section = (se, open) => {
+    const lockS = se.season && !D.isOpen(se.season), det = h('details', { class: 'gal-series' }, h('summary', {}, h('b', {}, se.name), h('small', {}, ' ' + se.blurb + (lockS ? ' \u{1F512} Opens ' + D.opensLabel(se.season) : ''))));
+    if (open) det.open = true; let done = false;
+    const fill = () => { if (done) return; done = true;
+      for (const t of D.THEMES.filter(t => D.seriesOfTheme(t.id) === se.id)) { const lk = !D.isOpen(t.season); det.append(h('button', { type: 'button', class: 'gal-set', disabled: lk, title: t.blurb, onclick: () => { const a = art(); if (use('plate', a.plate[t.plate], t.name) && use('wreath', a.wreath[t.wreath], t.name) && use('banner', a.bg[t.bg], t.name)) say(`Wearing the whole set: ${t.name}.`); } }, lk ? `\u{1F512} ${t.name} · opens ${D.opensLabel(t.season)}` : `Wear the whole set: ${t.name}`)); }
+      for (const g of se.groups) { const season = g.season || se.season, lk = !!season && !D.isOpen(season); if (g.name) det.append(h('h5', {}, g.name, lk ? h('span', { class: 'gal-lock' }, ' \u{1F512} Opens ' + D.opensLabel(season)) : null));
+        for (const k of ['plate', 'wreath', 'bg']) if (g[k] && g[k].length) det.append(h('div', { class: 'gal-row ' + k }, ...g[k].map(id => tile(k, id, lk, season)).filter(Boolean))); } };
+    det.addEventListener('toggle', () => { if (det.open) fill(); }); if (open) fill(); return det;
+  };
+  const plain = () => { const det = h('details', { class: 'gal-series' }, h('summary', {}, h('b', {}, 'Plain gradients'), h('small', {}, ' Simple colour banners.'))); let done = false;
+    det.addEventListener('toggle', () => { if (!det.open || done) return; done = true; det.append(h('div', { class: 'gal-row bg' }, ...D.BANNERS.map(b => { const svg = D.bannerSvg(b.id); return h('div', { class: 'gal-tile bg' }, h('img', { src: uri(svg), alt: '', class: 'gal-bg' }), h('b', {}, b.name), h('button', { type: 'button', onclick: () => use('banner', svg, b.name) }, 'Use')); }))); }); return det; };
+  const paint = () => { box.replaceChildren(...D.SERIES.map((se, i) => section(se, i === 0)), plain()); };
+  const anim = h('input', { type: 'checkbox', checked: animate, onchange: e => { animate = e.target.checked; if (D) paint(); } });
+  body.append(h('p', { class: 'set-note' }, 'The whole lineup of nameplates, avatar decorations and banners from Anti-Social, ready to wear on this account. Pick one and press Use, or wear a whole set at once. Sets for Thanksgiving, Christmas and Hanukkah open on their dates.'),
+    h('label', { class: 'set-opt' }, anim, h('span', {}, h('b', {}, 'Moving pictures'), h('small', {}, reduce ? 'Off because your device asks for less motion.' : 'Turn off to see them standing still.'))), msg, box);
+  load().then(() => { const nx = D.nextOpening(); if (nx) body.insertBefore(h('p', { class: 'set-note' }, '✨ Next up: ' + nx.name + ' · opens ' + D.opensLabel(nx.season)), msg); paint(); }).catch(e => say(e.message, true));
+}
+
+const TABS = [['account', 'Account', account], ['security', 'Security', security], ['decos', 'Decorations', decorations], ['gallery', 'Decoration gallery', gallery]];
 const onKey = ev => { if (ev.key === 'Escape' && ov) { ev.stopPropagation(); close(); } };
 function close() { document.removeEventListener('keydown', onKey, true); if (ov) { ov.remove(); ov = null; } }
 function openSettings(tab) {
