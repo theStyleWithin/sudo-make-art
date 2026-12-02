@@ -45,6 +45,8 @@ main{flex:1;display:flex;min-height:0}
 #newgrid{flex:1;padding:14px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;align-content:start}
 #newgrid .card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px}
 #newgrid .card small{opacity:.6}
+#newgrid .card.soon{opacity:.45;cursor:default}
+#newgrid .card.soon:hover{background:inherit;border-color:inherit}
 #newgrid label{display:flex;gap:8px;align-items:center}
 #imgdlg{width:min(1100px,95vw);height:min(760px,92vh);padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg)}
 #imgdlg::backdrop{background:#000b}

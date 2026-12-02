@@ -4,22 +4,38 @@ const NS = 'http://www.w3.org/2000/svg';
 const $ = s => document.querySelector(s);
 const svg = $('#canvas');
 
+const SOON = n => [n, 0, 0, 0, 'coming soon']; // listed in New design but inactive until real sizes are found
 const PRESETS = {
   'Default image size': [['Full HD 1920 × 1080', 1920, 1080], ['HD 1280 × 720', 1280, 720], ['4K UHD 3840 × 2160', 3840, 2160], ['QHD 2560 × 1440', 2560, 1440], ['XGA 1024 × 768', 1024, 768], ['SVGA 800 × 600', 800, 600], ['VGA 640 × 480', 640, 480],
     ['Square 1024 × 1024', 1024, 1024], ['Square 512 × 512', 512, 512], ['Square 256 × 256', 256, 256], ['Icon 128 × 128', 128, 128], ['Icon 64 × 64', 64, 64], ['Icon 32 × 32', 32, 32], ['Portrait 1080 × 1920', 1080, 1920], ['Photo 3:2 (3000 × 2000)', 3000, 2000], ['Photo 4:3 (2048 × 1536)', 2048, 1536]],
-  // Channel art. Rumble's banner and Odysee's ratios are from their own help pages; Twitch, YouTube, Discord, X and Facebook are the usual published sizes.
-  // Kick, blaze.stream and Kamtape do not publish exact sizes, so those are "typical" sizes that scale down cleanly: check the upload screen.
+  // Channel art. Sizes come from each site's own help page or upload screen where it publishes one, and from the usual published guides otherwise.
+  // "(typical)" means the site gives no exact size, so check its upload screen. Entries marked coming soon are listed but do nothing until real sizes are found.
   'Channel icons & banners': [
-    ['Kick · Channel icon (typical)', 800, 800], ['Kick · Channel banner (typical)', 1280, 700], ['Kick · Offline banner (typical)', 1920, 1080],
-    ['blaze.stream · Channel icon (typical)', 800, 800], ['blaze.stream · Channel banner (typical)', 1920, 480],
-    ['Rumble · Channel icon (typical)', 800, 800], ['Rumble · Channel banner (backsplash)', 3600, 600],
-    ['Odysee · Channel icon (1:1)', 600, 600], ['Odysee · Channel cover (6.25:1)', 2500, 400],
-    ['Twitch · Channel icon', 256, 256], ['Twitch · Channel banner', 1200, 480], ['Twitch · Offline screen', 1920, 1080],
-    ['YouTube · Channel icon', 800, 800], ['YouTube · Channel banner', 2560, 1440],
-    ['Kamtape · Channel icon (typical)', 800, 800], ['Kamtape · Channel banner (typical)', 2048, 512],
+    ['Kick · Channel icon (typical)', 800, 800, 0, 'JPEG or PNG, under 4 MB, shown as a circle'], ['Kick · Channel banner', 3000, 335, 0, 'JPEG or PNG, under 4 MB'], ['Kick · Offline banner (typical)', 1920, 1080, 0, 'JPEG or PNG, under 4 MB'], ['Kick · Panel image', 320, 180, 0, 'at least 160 wide, scaled to 320 wide, 4 MB (height typical)'],
+    ['blaze.stream · Avatar', 1000, 1000, 0, 'JPEG or PNG, 128 to 3000 px, 4 MB'], SOON('blaze.stream · Channel banner'), SOON('blaze.stream · Stream thumbnail'), SOON('blaze.stream · Panels'),
+    ['Rumble · Video / livestream thumbnail', 1280, 720, 0, 'at least this size, 16:9'], ['Rumble · Shorts thumbnail', 720, 1280, 0, 'at least this size, 9:16'], ['Rumble · Stream redirect overlay', 1920, 1080, 0, '16:9 recommended, JPG, PNG or GIF'],
+    ['Rumble · Channel icon (typical)', 800, 800], ['Rumble · Channel banner (backsplash, typical)', 3600, 600],
+    ['Odysee · Channel icon (1:1)', 600, 600], ['Odysee · Channel cover', 2048, 320, 0, 'recommended by Odysee'], ['Odysee · Thumbnail (typical)', 1280, 720, 0, 'under 5 MB'],
+    ['Twitch · Channel icon', 256, 256], ['Twitch · Channel banner', 1200, 480], ['Twitch · Offline screen', 1920, 1080, 0, 'up to 10 MB'], ['Twitch · Video thumbnail', 1280, 720],
+    ['YouTube · Channel icon', 800, 800, 0, 'PNG or static GIF, at least 98 px, 4 MB'], ['YouTube · Channel banner', 2560, 1440, 0, 'at least 2048 × 1152, 6 MB, text safe area 1235 × 338'],
+    ['YouTube · Video thumbnail', 3840, 2160, 0, '16:9, at least 640 wide, JPG or PNG, 50 MB'], ['YouTube · Shorts thumbnail', 2160, 3840, 0, '9:16, at least 640 tall'], ['YouTube · Video watermark (typical)', 150, 150], ['YouTube · Community post (typical)', 1080, 1080, 0, 'JPG, PNG, GIF or WebP, 16 MB'],
+    ['Kamtape · Channel icon (typical)', 800, 800, 0, 'JPEG, PNG or GIF, 8 MB'],
     ['Discord · Profile picture', 512, 512], ['Discord · Profile banner', 600, 240], ['Discord · Server icon', 512, 512], ['Discord · Server banner', 960, 540],
-    ['X / Twitter · Profile picture', 400, 400], ['X / Twitter · Header', 1500, 500],
-    ['Facebook · Profile picture', 320, 320], ['Facebook · Cover', 820, 312]],
+    ['X / Twitter · Profile picture', 400, 400, 0, 'up to 2 MB'], ['X / Twitter · Header', 1500, 500],
+    ['Facebook · Profile picture', 320, 320], ['Facebook · Page cover', 851, 315, 0, 'at least 400 × 150'],
+    ['TikTok · Profile picture', 200, 200, 0, 'up to 5 MB'], ['TikTok · Video cover', 1080, 1920, 0, '9:16, up to 10 MB'],
+    ['Reddit · Avatar', 256, 256], ['Reddit · Community icon', 256, 256], ['Reddit · Community banner', 4000, 128, 0, 'new Reddit, 5 MB'], ['Reddit · Community banner (old Reddit)', 1920, 384, 0, 'under 500 KB'],
+    ['Snapchat · Profile picture', 320, 320, 0, 'shown as a circle'], ['Snapchat · Story / Spotlight', 1080, 1920],
+    ['Pinterest · Profile picture', 400, 400, 0, 'shown at about 165 px as a circle'], ['Pinterest · Pin', 1000, 1500, 0, '2:3'], ['Pinterest · Long pin', 1000, 2100], ['Pinterest · Board cover (typical)', 600, 600],
+    ['LinkedIn · Profile picture', 400, 400], ['LinkedIn · Profile background', 1584, 396], ['LinkedIn · Page logo', 400, 400, 0, 'at least 268 × 268'], ['LinkedIn · Page cover', 4200, 700],
+    ['Bluesky · Avatar', 400, 400, 0, 'PNG or JPEG, about 1 MB'], ['Bluesky · Banner', 1500, 500, 0, 'PNG or JPEG, about 1 MB'],
+    ['Mastodon · Avatar', 400, 400, 0, 'up to 2 MB'], ['Mastodon · Header', 1500, 500, 0, 'up to 2 MB'],
+    ['Threads · Profile picture', 320, 320, 0, 'same as Instagram, no banner'],
+    ['Patreon · Profile picture', 1024, 1024], ['Patreon · Cover', 1600, 400, 0, '4:1, check the upload screen'],
+    ['Steam · Avatar', 184, 184, 0, 'up to 1 MB, resized to 184, 64 and 32'],
+    SOON('Gab · Profile and header'), SOON('Minds · Profile and header'), SOON('Dailymotion · Channel art'), SOON('Trovo · Channel art'), SOON('Ko-fi · Profile and banner'), SOON('Locals · Community art'),
+    SOON('Vimeo · Profile picture and banner'), SOON('Parler · Profile and header'), SOON('Truth Social · Profile and header'), SOON('Stoat · Icon and banner'), SOON('Kloak · Icon and banner'), SOON('Fluxer · Icon and banner'),
+    SOON('Telegram · Profile photo'), SOON('WhatsApp · Profile picture'), SOON('Facebook Gaming · Stream thumbnail')],
   'Social media': [['Instagram Post (4:5)', 1080, 1350], ['Instagram Post (Square)', 1080, 1080], ['Instagram Story / Reel', 1080, 1920],
     ['Facebook Post', 1200, 630], ['Facebook Cover', 820, 312], ['Facebook Story', 1080, 1920], ['LinkedIn Post', 1200, 627],
     ['LinkedIn Cover', 1584, 396], ['Pinterest Pin (2:3)', 1000, 1500], ['TikTok Video / Cover', 1080, 1920], ['X / Twitter Post', 1600, 900],
@@ -36,7 +52,7 @@ const PRESETS = {
 const OTHER_APPS = { 'Docs': { mode: 'write', blurb: 'Documents are written in the writing app (Sudo Write Stuff), with real page layout, tables, and export to DOCX, ODT and PDF.', items: ['Document', 'Letter', 'Resume', 'Report', 'Notes'] },
   'Character card editor': { mode: 'chara', opens: 'the character card editor', blurb: 'Create a profile for an AI chat bot: a name, description, first message and more. Export it as a PNG (the profile travels inside the picture) or JSON, or send it to Desktop College Dorms.', items: ['Character card'] },
   'Videos': { mode: 'video', blurb: 'Videos are made in the video editor: a timeline, text, pictures and sound.', items: ['Video 16:9 (1920×1080)', 'Vertical video 9:16 (1080×1920)', 'Square video (1080×1080)'] } };
-const FLAT = Object.values(PRESETS).flat();
+const FLAT = Object.values(PRESETS).flat().filter(p => p[1]);
 // a font name as CSS: quoted, except the generic families (sans-serif, serif, monospace, ...) which must stay bare
 const GENERIC = new Set(['sans-serif', 'serif', 'monospace', 'cursive', 'fantasy', 'system-ui']);
 const cssFamily = n => (GENERIC.has(n) ? n : `"${String(n).replace(/["\\]/g, '')}", sans-serif`);
@@ -599,7 +615,9 @@ function buildDialog() {
     const TC = window.SMA_NEWCATS && window.SMA_NEWCATS[cat];
     if (TC) { // template categories: pick one and it opens as a design you can edit
       TC.groups.forEach(gp => { grid.append(Object.assign(document.createElement('h4'), { className: 'tgroup', textContent: gp.name }));
-        gp.items.forEach(t => { const b = document.createElement('button'); b.className = 'card tpl'; const d = t.make(), sv = document.createElementNS(NS, 'svg'); sv.setAttribute('viewBox', `0 0 ${d.w} ${d.h}`); sv.setAttribute('class', 'tplprev');
+        gp.items.forEach(t => { const b = document.createElement('button'); b.className = 'card tpl';
+          if (t.soon) { b.classList.add('soon'); b.setAttribute('aria-disabled', 'true'); b.append(Object.assign(document.createElement('b'), { textContent: t.name }), Object.assign(document.createElement('small'), { textContent: 'Coming soon' })); b.onclick = e => e.preventDefault(); grid.append(b); return; }
+          const d = t.make(), sv = document.createElementNS(NS, 'svg'); sv.setAttribute('viewBox', `0 0 ${d.w} ${d.h}`); sv.setAttribute('class', 'tplprev');
           if (d.bg !== 'transparent') { const r = document.createElementNS(NS, 'rect'); r.setAttribute('width', d.w); r.setAttribute('height', d.h); r.setAttribute('fill', d.bg); sv.append(r); }
           const g = document.createElementNS(NS, 'g'); sv.append(g); try { d.els.filter(e => !e.guide).forEach(e => drawEl(e, g)); } catch (er) {} b.append(sv, Object.assign(document.createElement('b'), { textContent: t.name }), Object.assign(document.createElement('small'), { textContent: t.note || '' }));
           b.onclick = () => { const m = t.make(); commit(); adopt({ w: m.w, h: m.h, dpi: m.dpi, name: t.name, deco: m.deco, pages: [{ bg: m.bg, els: m.els }], cur: 0 }); sel = null; dlg.close(); setMode('design'); fit(); }; grid.append(b); }); });
@@ -618,7 +636,9 @@ function buildDialog() {
       $('#cgo').onclick = () => { const k = perUnit(), w = Math.min(8000, Math.max(16, Math.round(+W.value * k) || 1080)), h = Math.min(8000, Math.max(16, Math.round(+H.value * k) || 1080)); make(w, h, U.value === 'px' ? undefined : +D.value); };
       return;
     }
-    PRESETS[cat].forEach(([n, w, h, dpi]) => { const b = document.createElement('button'); b.className = 'card'; b.innerHTML = `<b></b><small>${w} × ${h} px</small>`; b.firstChild.textContent = n; b.onclick = () => make(w, h, dpi); grid.append(b); });
+    PRESETS[cat].forEach(([n, w, h, dpi, note]) => { const b = document.createElement('button'); b.className = 'card'; b.innerHTML = '<b></b><small></small>'; b.firstChild.textContent = n;
+      if (!w) { b.classList.add('soon'); b.setAttribute('aria-disabled', 'true'); b.lastChild.textContent = 'Coming soon'; b.onclick = e => e.preventDefault(); grid.append(b); return; } // coming soon: shown, does nothing
+      b.lastChild.textContent = `${w} × ${h} px${note ? ' · ' + note : ''}`; b.onclick = () => make(w, h, dpi || undefined); grid.append(b); });
   };
   const cats = Object.keys(PRESETS), at = cats.indexOf('Channel icons & banners') + 1; cats.splice(at, 0, ...Object.keys(window.SMA_NEWCATS || {}));
   [...cats, ...Object.keys(OTHER_APPS), 'Custom size'].forEach(c => { const b = document.createElement('button'); b.textContent = c; b.dataset.cat = c; b.onclick = () => show(c); nav.append(b); });
