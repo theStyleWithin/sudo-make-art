@@ -128,6 +128,16 @@ When you are done, **Export → profile decoration (.asdeco) for Anti-Social…*
 
 **Send to Anti-Social** (desktop app): the export window has a **Send to Anti-Social** button, and Home has **Import to Anti-Social** (it asks for a `.asdeco` pack you already made). Either one looks for Anti-Social on this computer, saves the pack in Documents/Sudo Make Art/Profile decorations and starts the app with it (`anti-social --import-decorations <pack.asdeco>`, or hands it to the window if the app is already open). Anti-Social adds the decorations to **My decorations** itself and remembers them after you close it. This needs a version of Anti-Social that includes [theStyleWithin/anti-social#9](https://github.com/theStyleWithin/anti-social/pull/9); with an older one the app only starts, and the page tells you where the pack is so you can add it from Settings → Profile decorations. If the app is not found, the pack is still saved and the page says so.
 
+## Local accounts
+Everyone who uses the computer can have their own account (modelled on how Hop-tunes keeps profiles). When the app opens it asks **Who's using Sudo Make Art?**: pick an account, make a new one, or **Continue as guest**.
+
+- An account has a **name**, a **picture**, a **colour** and a private **status note** (up to 300 characters, only you see it; it sits above your name on Home and in the account card at the top right).
+- Each account keeps its own **projects, library (Sources and Assets), folders, settings and live-streaming channels**, apart from everyone else's.
+- **Guest** can use every tool, but **nothing is saved** when they leave, and a guest never owns anyone's data. Guest is never opened by default.
+- The **first account** can take over what the app already held (the checkbox is on by default), so nothing is lost or copied.
+- The top-right chip opens the account card: status note, **Switch account**, **Edit account** (and **Remove this account**, which deletes only that account's data).
+- Accounts are not passwords. They keep each person's work apart; they are not a lock, and nothing leaves the computer. Not per account (shared by the whole computer): downloaded models, tray settings, and files saved to Pictures and Documents.
+
 ## Custom PC icons
 A **Custom PC icons** category in the New design window, for people who theme their desktop: folders (classic, dark, flat), CDs and DVDs (dark or silver), SD and microSD cards, rounded and round app icons, and a presentation sheet for each kind (a ready-made "my icon pack" picture), plus the usual icon sizes (1024 down to 16). Everything is made of ordinary shapes and text, so recolor it, swap the symbol or letters, resize it. Shapes can now have a two-colour gradient (straight or radial), and a page can be transparent (shown as a checkerboard). Export as PNG (keeps the see-through background), SVG, **ICO** (Windows icon, 16 to 256) or an **icon set zip** (PNG sizes 16 to 512 laid out like an icon theme, plus the SVG).
 
