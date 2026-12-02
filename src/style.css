@@ -773,3 +773,4 @@ dialog.p3-dlg{width:min(980px,96vw);max-height:94vh;padding:0;border:1px solid v
 #hp-dlg .hp-hw{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px}#hp-dlg .hp-hw summary{cursor:pointer;font-weight:600}
 #hp-dlg .hp-row{margin:4px 0}#hp-dlg .hp-row.warn{color:#f0c040}#hp-dlg .hp-row.no{color:#f08a80}#hp-dlg .hp-row.ok b{color:#7bd88f}
 #hp-dlg .hp-smart{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:8px;padding:8px}#hp-dlg .hp-smart progress{width:100%}
+#hp-dlg .hp-row2{display:flex;gap:6px}#hp-dlg .hp-row2 button{flex:1}#hp-dlg .hp-prev{width:100%;max-width:300px;border-radius:6px}
