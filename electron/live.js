@@ -15,7 +15,7 @@ const path = require('path');
 const vconvert = require('./vconvert');
 
 const ff = () => vconvert.ffmpegPath();
-const dataDir = () => app.getPath('userData');
+const dataDir = () => require('./accounts').dataDir(); // each account has its own channels and keys
 
 // ---------- encrypted channel store ----------
 function keyBytes() {
