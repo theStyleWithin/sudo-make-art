@@ -24,7 +24,7 @@ for (const kind of ['plain', 'patterned']) {
   let t0 = Date.now(), r = P.segment(px, W, H, { fg: [[180, 135, 6]], radius: 90 });
   t(kind + ': a click with the target circle covering the object', iou(r.alpha, truth) > 0.93, 'IoU ' + iou(r.alpha, truth).toFixed(3) + ', ' + (Date.now() - t0) + ' ms');
   r = P.segment(px, W, H, { fg: [[180, 135, 6]], radius: 40 });
-  t(kind + ': a click with a small circle still finds most of it', iou(r.alpha, truth) > 0.8, 'IoU ' + iou(r.alpha, truth).toFixed(3));
+  t(kind + ': a click with a small circle still finds the whole object (the rim is brought in)', iou(r.alpha, truth) > 0.93, 'IoU ' + iou(r.alpha, truth).toFixed(3));
   t(kind + ': the yellow speck is not kept', r.alpha[40 * W + 40] < 128);
   t0 = Date.now(); r = P.segment(px, W, H, { box: { x0: 70, y0: 25, x1: 290, y1: 245 } });
   t(kind + ': a rough box round the object', iou(r.alpha, truth) > 0.93, 'IoU ' + iou(r.alpha, truth).toFixed(3) + ', ' + (Date.now() - t0) + ' ms');

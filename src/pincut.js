@@ -75,7 +75,8 @@ function segment(rgba, W, H, hints, opts) {
   if (!box && !(hints.fg && hints.fg.length)) { const m = Math.min(W, H); disc(W / 2, H / 2, m * 0.05, 1); }
   for (const f of hints.bg || []) disc(f[0], f[1], f[2], 2);
   // a click with no box: the object is the colour under the click (and what is like it); the starting guess is a disc of that size
-  if (!box) { const rad = (hints.radius || Math.min(W, H) * 0.12) / Math.max(fx, fy); const cs = hints.fg && hints.fg.length ? hints.fg.slice(0, 1) : [[W / 2, H / 2]]; // only the first point is the click; later ones are brush strokes for (const c of cs) { const X = c[0] / fx, Y = c[1] / fy; for (let y = Math.max(0, Math.floor(Y - rad)); y <= Math.min(h - 1, Math.ceil(Y + rad)); y++) for (let x = Math.max(0, Math.floor(X - rad)); x <= Math.min(w - 1, Math.ceil(X + rad)); x++) if ((x - X) ** 2 + (y - Y) ** 2 <= rad * rad) probFG[y * w + x] = 1; } }
+  // only the first point is the click; later ones are brush strokes
+  if (!box) { const rad = (hints.radius || Math.min(W, H) * 0.12) / Math.max(fx, fy); const cs = hints.fg && hints.fg.length ? hints.fg.slice(0, 1) : [[W / 2, H / 2]]; for (const c of cs) { const X = c[0] / fx, Y = c[1] / fy; for (let y = Math.max(0, Math.floor(Y - rad)); y <= Math.min(h - 1, Math.ceil(Y + rad)); y++) for (let x = Math.max(0, Math.floor(X - rad)); x <= Math.min(w - 1, Math.ceil(X + rad)); x++) if ((x - X) ** 2 + (y - Y) ** 2 <= rad * rad) probFG[y * w + x] = 1; } }
   for (let i = 0; i < N; i++) if (sure[i] === 1) probFG[i] = 1; else if (sure[i] === 2) probFG[i] = 0;
   // edge weights: neighbours that look alike are expensive to separate
   let sumd = 0, cnt = 0; const nb = [[1, 0], [0, 1], [1, 1], [-1, 1]];
@@ -83,7 +84,10 @@ function segment(rgba, W, H, hints, opts) {
   const beta = 1 / (2 * (sumd / Math.max(1, cnt)) + 1e-6), gamma = opts.smooth == null ? 40 : opts.smooth;
   const pairs = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (const [dx, dy] of nb) { const x2 = x + dx, y2 = y + dy; if (x2 < 0 || y2 < 0 || x2 >= w || y2 >= h) continue; const i = y * w + x, j = y2 * w + x2, d = (R[i] - R[j]) ** 2 + (G[i] - G[j]) ** 2 + (B[i] - B[j]) ** 2; pairs.push(i, j, gamma * Math.exp(-beta * d) / (dx && dy ? 1.4142 : 1)); }
   const nP = pairs.length / 3; let label = probFG.slice(); let side = null;
-  for (let it = 0; it < (opts.iterations || 4); it++) {
+  const total = (opts.iterations || 4) + (box ? 0 : 2); let widened = false;
+  for (let it = 0; it < total; it++) {
+    // a click only knows the colours under the target circle, so after the first rounds the object's rim (an outline, a thin dark line) is brought into its colour model too
+    if (!box && !widened && it === (opts.iterations || 4) - 1) { widened = true; const grow = Math.max(2, Math.round(Math.min(w, h) * 0.025)), g2 = label.slice(); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!label[y * w + x]) continue; for (let dy = -grow; dy <= grow; dy++) for (let dx = -grow; dx <= grow; dx++) { const x2 = x + dx, y2 = y + dy; if (x2 >= 0 && y2 >= 0 && x2 < w && y2 < h && dx * dx + dy * dy <= grow * grow && sure[y2 * w + x2] !== 2) g2[y2 * w + x2] = 1; } } label = g2; }
     const fgS = [], bgS = []; for (let i = 0; i < N; i++) (label[i] ? fgS : bgS).push(R[i], G[i], B[i]);
     const gf = fitGMM(new Float32Array(fgS)), gb = fitGMM(new Float32Array(bgS)); if (!gf || !gb) break;
     const S = N, T = N + 1, arcs = { n: nP + N, from: new Int32Array(nP + N), to: new Int32Array(nP + N), cap: new Float32Array(nP + N), rcap: new Float32Array(nP + N) };
@@ -92,7 +96,7 @@ function segment(rgba, W, H, hints, opts) {
     for (let i = 0; i < N; i++) { const a = nP + i; arcs.from[a] = S; arcs.to[a] = i; arcs.rcap[a] = 0; // one arc per pixel: from the source (object) with the cost of calling it background, or into the sink with the cost of calling it object
       if (sure[i] === 1) arcs.cap[a] = INF; else if (sure[i] === 2) { arcs.from[a] = i; arcs.to[a] = T; arcs.cap[a] = INF; } else { const diff = dB[i] - dF[i]; if (diff >= 0) arcs.cap[a] = diff; else { arcs.from[a] = i; arcs.to[a] = T; arcs.cap[a] = -diff; } } }
     side = maxflowSide(N, S, T, arcs); let changed = 0; for (let i = 0; i < N; i++) { const v = side[i] ? 1 : 0; if (v !== label[i]) changed++; label[i] = v; }
-    if (changed < N * 0.002) break;
+    if (changed < N * 0.002 && (box || widened)) break;
   }
   // keep only the part of the object that is joined to what you pointed at (specks elsewhere that look like it are dropped)
   if (opts.connected !== false) { const seen = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0; for (let i = 0; i < N; i++) if (sure[i] === 1 && label[i]) { seen[i] = 1; q[qt++] = i; }
