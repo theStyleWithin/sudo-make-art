@@ -33,6 +33,12 @@ TEMPLATES.push(
   ['Invoice', 'For small business: from, to, lines, total', `<h1>Invoice</h1><p><b>From:</b> Your business name<br>Address · email · phone</p><p><b>To:</b> Customer name<br>Address</p><p>Invoice no. … · Date … · Due …</p>${tbl('slate', ['Description', 'Qty', 'Price', 'Amount'], [58, 10, 16, 16], blanks(8, 4))}<p style="text-align:right"><b>Total: …</b></p><p>Payment details and thanks.</p>`, { font: 'Arial', size: 11, spacing: 1.2 }],
 );
 
+// Offline planning sheets for posting on other sites. Nothing is sent anywhere: you copy the text across by hand.
+TEMPLATES.push(
+  ['Streamer schedule', 'Plan your streams: title (140 characters at most), category, date, start, how long, repeat', `<h1 style="text-align:center">Stream schedule</h1><p style="text-align:center">Channel: … · Week of …</p>${tbl('green', ['Title (140 max)', 'Category', 'Date', 'Start', 'Length', 'Repeat'], [36, 16, 12, 10, 10, 16], blanks(8, 6))}<p>Tip: keep titles short and put the game or topic in the category.</p>`, { font: 'Arial', size: 10, spacing: 1.2, margin: 'narrow', land: true }],
+  ['Odysee article', 'A post for Odysee: title (200 max), link name, text, thumbnail, up to 5 tags, language, licence, release date', `<h1>Title of your post</h1><p><i>Up to 200 characters. Odysee makes the link name from it: odysee.com/@yourchannel/link-name</i></p>${tbl('purple', ['Setting', 'Your choice'], [28, 72], [['<b>Link name</b>', ''], ['<b>Thumbnail</b>', 'square picture, under 5 MB'], ['<b>Tags (up to 5)</b>', ''], ['<b>Language</b>', 'English'], ['<b>Licence</b>', 'None'], ['<b>Release date</b>', 'Now'], ['<b>Visibility</b>', 'Public, unlisted or scheduled']])}<h2>Post</h2><p>Write your article here. Odysee reads simple formatting: <b>bold</b>, <i>italic</i>, quotes, lists and links. Paste or drag pictures into the post there.</p>`, { font: 'Arial', size: 11, spacing: 1.4 }],
+);
+
 // ---------- the page on screen ----------
 function applySettings() {
   const [pw] = F.dims(S), m = F.MARGINS[S.margin]; paper.style.width = pw + 'mm'; paper.style.padding = m + 'mm'; paper.style.fontFamily = F.fontCss(S.font); paper.style.fontSize = S.size + 'pt'; paper.style.lineHeight = String(S.spacing); paper.style.minHeight = F.PAGES[S.page][1] + 'mm'; paper.style.whiteSpace = 'pre-wrap'; paper.style.tabSize = '4';
