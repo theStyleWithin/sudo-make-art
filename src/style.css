@@ -783,3 +783,6 @@ dialog.pr-dlg{width:min(1000px,96vw);max-height:94vh;padding:0;border:1px solid 
 .pr-prev{display:flex;flex-wrap:wrap;gap:12px;align-content:flex-start;background:#00000033;border-radius:10px;padding:12px;min-height:240px}.pr-prev figure{margin:0;width:150px}.pr-prev img{width:100%;display:block;background:#fff;box-shadow:0 3px 12px #0008}.pr-prev figcaption{font-size:11px;opacity:.6;text-align:center;margin-top:4px}
 .pr-foot{display:flex;gap:8px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}.pr-grow{flex:1}.pr-status{font-size:12.5px;opacity:.85}
 @media(max-width:760px){.pr-body{grid-template-columns:1fr}}
+#hs-pdlg{position:fixed;inset:0;z-index:60;background:#000a;display:flex;align-items:center;justify-content:center;padding:12px}
+#hs-pdlg .hs-pbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;max-width:420px;width:100%;display:flex;flex-direction:column;gap:8px}
+#hs-pdlg .hs-prow{display:flex;gap:8px;justify-content:flex-end}#hs-pdlg .hs-pchk{display:inline}
