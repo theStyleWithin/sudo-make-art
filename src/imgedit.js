@@ -9,6 +9,7 @@ const HINTS = {
   restore: 'Paint to bring back parts of the original image you erased.',
   magic: 'Click a colour to make it transparent. Good for plain backgrounds. Raise Tolerance for gradients and soft shadows.',
   aifill: 'Paint the area you want replaced, describe what should go there, and the local AI engine fills it in. The rest of the image is left untouched.',
+  pin: 'Point at the object you want to keep. Scroll to make the target circle bigger or smaller (it works best when the circle just covers the object), then click. Or drag a box round it. The background outside the outline is removed. Brush over anything it got wrong, then press Cut out.',
   mark: 'Paint over a watermark or blemish, release, and it is filled in from the pixels around it. Works best on small marks over simple backgrounds.',
 };
 
@@ -17,12 +18,13 @@ window.openImageEditor = function (src, orig, done) {
   const work = document.createElement('canvas'), wctx = work.getContext('2d', { willReadFrequently: true });
   const origC = document.createElement('canvas'), mask = document.createElement('canvas'), mctx = mask.getContext('2d');
   let tool = 'erase', scale = 1, undo = [], drawing = false, last = null, hasMask = false;
+  let pin = null, pinR = 0, pinHover = null, pinDrag = null, pinMode = 'keep', pinBusy = false; // Pinpoint cut-out: pin = { hints, alpha, ov } once there is a result
 
   const load = u => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; });
   Promise.all([load(src), load(orig)]).then(([im, om]) => {
     work.width = mask.width = disp.width = origC.width = im.width; work.height = mask.height = disp.height = origC.height = im.height;
     wctx.drawImage(im, 0, 0); origC.getContext('2d').drawImage(om, 0, 0, im.width, im.height);
-    undo = []; hasMask = false; mctx.clearRect(0, 0, mask.width, mask.height);
+    undo = []; hasMask = false; mctx.clearRect(0, 0, mask.width, mask.height); pin = null; pinR = Math.round(Math.min(im.width, im.height) * 0.12);
     dlg.showModal(); fitView(); refresh(); setTool('erase');
   }).catch(() => alert('Could not open this image for editing.'));
 
@@ -33,6 +35,7 @@ window.openImageEditor = function (src, orig, done) {
   function refresh() {
     dctx.clearRect(0, 0, disp.width, disp.height); dctx.drawImage(work, 0, 0);
     if (hasMask) { dctx.globalAlpha = 0.55; dctx.drawImage(mask, 0, 0); dctx.globalAlpha = 1; }
+    if (tool === 'pin') drawPin();
   }
   function snap() { undo.push(wctx.getImageData(0, 0, work.width, work.height)); if (undo.length > 12) undo.shift(); }
   const brush = () => Math.max(1, +$('#ie-size').value / scale);
@@ -41,7 +44,8 @@ window.openImageEditor = function (src, orig, done) {
   function setTool(t) {
     tool = t; $('#ie-hint').textContent = HINTS[t];
     document.querySelectorAll('#ie-tools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
-    $('#ie-tolwrap').hidden = t !== 'magic'; $('#ie-sizewrap').hidden = t === 'magic'; $('#ie-ai').hidden = t !== 'aifill';
+    $('#ie-tolwrap').hidden = t !== 'magic'; $('#ie-sizewrap').hidden = t === 'magic'; $('#ie-ai').hidden = t !== 'aifill'; $('#ie-pinwrap').hidden = t !== 'pin';
+    if (t !== 'pin') { pin = null; pinHover = null; pinDrag = null; pinSync(); } refresh();
   }
   document.querySelectorAll('#ie-tools [data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
 
@@ -59,12 +63,15 @@ window.openImageEditor = function (src, orig, done) {
 
   disp.onpointerdown = ev => {
     const p = pos(ev);
+    if (tool === 'pin') { pinDown(ev, p); return; }
     if (tool === 'magic') { snap(); magic(p); refresh(); return; }
     if (tool !== 'mark' && tool !== 'aifill') snap(); // these take their own snapshot when they fill
     drawing = true; last = p; disp.setPointerCapture(ev.pointerId); paint(p, p);
   };
-  disp.onpointermove = ev => { if (!drawing) return; const p = pos(ev); paint(last, p); last = p; };
-  disp.onpointerup = () => { if (!drawing) return; drawing = false; if (tool === 'mark') fillMask(); };
+  disp.onpointermove = ev => { if (tool === 'pin') { pinMove(ev); return; } if (!drawing) return; const p = pos(ev); paint(last, p); last = p; };
+  disp.onpointerup = ev => { if (tool === 'pin') { pinUp(ev); return; } if (!drawing) return; drawing = false; if (tool === 'mark') fillMask(); };
+  disp.onpointerleave = () => { if (tool === 'pin' && !pinDrag) { pinHover = null; refresh(); } };
+  disp.onwheel = ev => { if (tool !== 'pin' || (pin && pin.alpha)) return; ev.preventDefault(); pinR = Math.max(6, Math.min(Math.max(work.width, work.height), Math.round(pinR * (ev.deltaY < 0 ? 1.12 : 1 / 1.12)))); pinHover = pos(ev); refresh(); };
 
   // ----- magic remove: flood fill from the click, matching by colour distance -----
   function colourAt(d, i) { return [d[i], d[i + 1], d[i + 2]]; }
@@ -161,6 +168,56 @@ window.openImageEditor = function (src, orig, done) {
       wctx.drawImage(piece, 0, 0); mctx.clearRect(0, 0, w0, h0); hasMask = false; refresh();
     } catch (e) { err.textContent = String(e.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); }
     finally { off1(); off2(); aiJob = null; $('#ie-aigo').hidden = false; $('#ie-aicancel').hidden = true; prog.hidden = true; }
+  };
+
+  // ----- pinpoint cut-out: point at the object, see its outline, fix it with brush strokes, then cut it out (the maths is in pincut.js) -----
+  const pinStat = t => { $('#ie-pinstat').textContent = t || ''; };
+  function pinSync() { const has = !!(pin && pin.alpha); $('#ie-pincut').disabled = !has || pinBusy; $('#ie-pinreset').disabled = !has || pinBusy; $('#ie-pinkeep').classList.toggle('on', pinMode === 'keep'); $('#ie-pinremove').classList.toggle('on', pinMode === 'remove'); if (!has && !pinBusy) pinStat(''); }
+  $('#ie-pinkeep').onclick = () => { pinMode = 'keep'; pinSync(); }; $('#ie-pinremove').onclick = () => { pinMode = 'remove'; pinSync(); };
+  $('#ie-pinreset').onclick = () => { pin = null; pinSync(); refresh(); };
+  function drawPin() {
+    if (pin && pin.ov) dctx.drawImage(pin.ov, 0, 0);
+    if (pin && pin.alpha) { if (pinHover && pinDrag && pinDrag.k === 'stroke') { /* the stroke is drawn below */ } }
+    if (pinDrag && pinDrag.k === 'box') { const b = pinDrag.box; dctx.save(); dctx.lineWidth = 2 / scale; dctx.setLineDash([8 / scale, 5 / scale]); dctx.strokeStyle = '#00e5ff'; dctx.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); dctx.restore(); }
+    if (pinDrag && pinDrag.k === 'stroke') { dctx.save(); dctx.lineCap = dctx.lineJoin = 'round'; dctx.lineWidth = brush(); dctx.strokeStyle = pinMode === 'keep' ? '#00ff88aa' : '#ff3355aa'; dctx.beginPath(); pinDrag.pts.forEach((q, i) => (i ? dctx.lineTo(q[0], q[1]) : dctx.moveTo(q[0], q[1]))); dctx.stroke(); dctx.restore(); }
+    if (pinHover && !(pin && pin.alpha) && !(pinDrag && pinDrag.k === 'box')) { dctx.save(); dctx.lineWidth = 2 / scale; dctx.strokeStyle = '#00e5ff'; dctx.setLineDash([8 / scale, 5 / scale]); dctx.beginPath(); dctx.arc(pinHover[0], pinHover[1], pinR, 0, Math.PI * 2); dctx.stroke(); dctx.setLineDash([]); dctx.strokeStyle = '#ffffff'; dctx.beginPath(); dctx.moveTo(pinHover[0] - 6 / scale, pinHover[1]); dctx.lineTo(pinHover[0] + 6 / scale, pinHover[1]); dctx.moveTo(pinHover[0], pinHover[1] - 6 / scale); dctx.lineTo(pinHover[0], pinHover[1] + 6 / scale); dctx.stroke(); dctx.restore(); }
+  }
+  function pinOverlay(alpha, w, h) { // dim everything outside the outline, and draw the outline itself
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h), d = im.data, g = Math.max(2, Math.round(Math.max(w, h) / 400));
+    for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) { const i = y * w + xx, a = alpha[i], o = i * 4; if (a <= 127) { d[o + 3] = 150; let edge = false; for (const [dx, dy] of [[g, 0], [-g, 0], [0, g], [0, -g]]) { const x2 = xx + dx, y2 = y + dy; if (x2 >= 0 && y2 >= 0 && x2 < w && y2 < h && alpha[y2 * w + x2] > 127) { edge = true; break; } } if (edge) { d[o] = 0; d[o + 1] = 229; d[o + 2] = 255; d[o + 3] = 255; } } }
+    x.putImageData(im, 0, 0); return c;
+  }
+  async function pinRun(hints) {
+    if (pinBusy) return; pinBusy = true; pinSync(); pinStat('Working out the outline…'); await new Promise(r => setTimeout(r, 30));
+    try { const w = work.width, h = work.height, d = wctx.getImageData(0, 0, w, h).data, r = window.SMA_PINCUT.segment(d, w, h, hints);
+      pin = { hints, alpha: r.alpha, ov: pinOverlay(r.alpha, w, h) }; pinStat(`Kept ${Math.round(r.covered * 100)}% of the picture. Brush over anything it got wrong ("+ Keep this" or "− Remove this"), or press Cut out.`); }
+    catch (e) { pin = null; pinStat('That did not work: ' + (e && e.message || e)); }
+    finally { pinBusy = false; pinSync(); refresh(); }
+  }
+  function pinDown(ev, p) {
+    if (pinBusy) return; disp.setPointerCapture(ev.pointerId);
+    if (pin && pin.alpha) pinDrag = { k: 'stroke', pts: [p], kind: pinMode };
+    else pinDrag = { k: 'maybe', start: p, box: null };
+  }
+  function pinMove(ev) {
+    const p = pos(ev); pinHover = p;
+    if (pinDrag && pinDrag.k === 'stroke') pinDrag.pts.push(p);
+    else if (pinDrag && (pinDrag.k === 'maybe' || pinDrag.k === 'box')) { const s = pinDrag.start; if (pinDrag.k === 'box' || Math.hypot(p[0] - s[0], p[1] - s[1]) * scale > 8) { pinDrag.k = 'box'; pinDrag.box = { x0: Math.min(s[0], p[0]), y0: Math.min(s[1], p[1]), x1: Math.max(s[0], p[0]), y1: Math.max(s[1], p[1]) }; } }
+    refresh();
+  }
+  function pinUp(ev) {
+    const dr = pinDrag; pinDrag = null; try { disp.releasePointerCapture(ev.pointerId); } catch (e) { /* already */ } if (!dr) return;
+    const clamp = (v, hi) => Math.max(0, Math.min(hi, v));
+    if (dr.k === 'maybe') { const q = dr.start; pinRun({ fg: [[clamp(q[0], work.width - 1), clamp(q[1], work.height - 1), Math.max(2, pinR * 0.15)]], radius: pinR }); }
+    else if (dr.k === 'box') { const b = dr.box; if (b.x1 - b.x0 > 12 && b.y1 - b.y0 > 12) pinRun({ box: b }); else refresh(); }
+    else if (dr.k === 'stroke') { const r = Math.max(2, brush() / 2), list = dr.pts.map(q => [q[0], q[1], r]), h0 = pin.hints, hints = { ...h0, fg: [...(h0.fg || [])], bg: [...(h0.bg || [])] };
+      // a stroke is many small discs along the path
+      const dense = []; for (let i = 0; i < list.length; i++) { dense.push(list[i]); if (i) { const a = list[i - 1], b = list[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / Math.max(1, r)); for (let k = 1; k < n; k++) dense.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, r]); } }
+      (dr.kind === 'keep' ? hints.fg : (hints.bg = hints.bg || [])).push(...dense); pinRun(hints); }
+  }
+  $('#ie-pincut').onclick = () => {
+    if (!pin || !pin.alpha) return; snap(); const w = work.width, h = work.height, img = wctx.getImageData(0, 0, w, h), d = img.data, a = pin.alpha;
+    for (let i = 0; i < w * h; i++) d[i * 4 + 3] = Math.round(d[i * 4 + 3] * a[i] / 255); wctx.putImageData(img, 0, 0); pin = null; pinSync(); refresh();
   };
 
   $('#ie-undo').onclick = () => { const s = undo.pop(); if (s) { wctx.putImageData(s, 0, 0); mctx.clearRect(0, 0, mask.width, mask.height); hasMask = false; refresh(); } };
