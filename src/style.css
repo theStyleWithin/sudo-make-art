@@ -773,3 +773,13 @@ dialog.p3-dlg{width:min(980px,96vw);max-height:94vh;padding:0;border:1px solid v
 #hp-dlg .hp-hw{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px}#hp-dlg .hp-hw summary{cursor:pointer;font-weight:600}
 #hp-dlg .hp-row{margin:4px 0}#hp-dlg .hp-row.warn{color:#f0c040}#hp-dlg .hp-row.no{color:#f08a80}#hp-dlg .hp-row.ok b{color:#7bd88f}
 #hp-dlg .hp-smart{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:8px;padding:8px}#hp-dlg .hp-smart progress{width:100%}
+
+/* printing (src/printer.js) */
+dialog.pr-dlg{width:min(1000px,96vw);max-height:94vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:inherit}dialog.pr-dlg::backdrop{background:#000a}
+.pr-head{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--line)}.pr-head h3{margin:0}.pr-x{padding:2px 9px}
+.pr-body{display:grid;grid-template-columns:320px 1fr;gap:16px;padding:16px 18px;max-height:70vh;overflow:auto}.pr-body.one{grid-template-columns:1fr}
+.pr-ctl{display:flex;flex-direction:column;gap:9px}.pr-f{display:flex;flex-direction:column;gap:3px;font-size:12.5px}.pr-f input,.pr-f select{padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--bg,#14151a);color:inherit}
+.pr-row{display:flex;gap:8px;flex-wrap:wrap}.pr-row .pr-f{flex:1;min-width:90px}.pr-c{display:flex;gap:6px;align-items:center;font-size:12.5px}.pr-note{opacity:.7;font-size:12.5px;line-height:1.5;margin:0}
+.pr-prev{display:flex;flex-wrap:wrap;gap:12px;align-content:flex-start;background:#00000033;border-radius:10px;padding:12px;min-height:240px}.pr-prev figure{margin:0;width:150px}.pr-prev img{width:100%;display:block;background:#fff;box-shadow:0 3px 12px #0008}.pr-prev figcaption{font-size:11px;opacity:.6;text-align:center;margin-top:4px}
+.pr-foot{display:flex;gap:8px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}.pr-grow{flex:1}.pr-status{font-size:12.5px;opacity:.85}
+@media(max-width:760px){.pr-body{grid-template-columns:1fr}}
