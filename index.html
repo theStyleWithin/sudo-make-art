@@ -402,7 +402,11 @@
       <div id="cv-list"></div>
     </div>
     <aside id="cv-opts">
-      <label>Convert to <select id="cv-format"><option value="jxl">JPEG XL (.jxl)</option><option value="avif">AVIF (.avif)</option><option value="webp">WebP (.webp)</option><option value="jpeg">JPEG (.jpg)</option><option value="png">PNG (.png)</option></select></label>
+      <label>Convert to <select id="cv-format"><option value="jxl">JPEG XL (.jxl)</option><option value="avif">AVIF (.avif)</option><option value="webp">WebP (.webp)</option><option value="jpeg">JPEG (.jpg)</option><option value="png">PNG (.png)</option><option value="pixels">Pixel art (.png)</option></select></label>
+      <div id="cv-pixrow" hidden><label>Pixel size <span class="cv-val"><input id="cv-pxsize" type="range" min="2" max="48" value="8"><output id="cv-pxout">8</output></span><small>How many original pixels make one big pixel</small></label>
+      <label>Colours <select id="cv-pxcolors"><option value="0">As many as the picture has</option><option value="256">256</option><option value="128">128</option><option value="64">64</option><option value="32" selected>32</option><option value="16">16</option><option value="8">8</option><option value="4">4</option></select></label>
+      <label class="cv-chk"><input id="cv-pxdither" type="checkbox"> Dither (a retro checker pattern between colours)</label>
+      <label class="cv-chk"><input id="cv-pxkeep" type="checkbox" checked> Keep the original size (each pixel is drawn as a square block)</label></div>
       <label id="cv-qrow">Quality <span class="cv-val"><input id="cv-quality" type="range" min="1" max="100" value="80"><output id="cv-qout">80</output></span></label>
       <label id="cv-lossrow" class="cv-chk"><input id="cv-lossless" type="checkbox"> Lossless</label>
       <label id="cv-trrow" class="cv-chk" title="Recompresses a JPEG into JPEG XL without losing anything; the original JPEG can be rebuilt exactly. Skipped when downscaling."><input id="cv-transcode" type="checkbox" checked> Lossless JPEG transcoding (JPEG → JPEG XL, reversible)</label>
