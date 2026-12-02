@@ -26,6 +26,7 @@ const savefiles = require('./savefiles');
 const writepdf = require('./writepdf');
 const fontmatch = require('./fontmatch');
 const modelhub = require('./modelhub');
+const freesounds = require('./freesounds');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
@@ -142,6 +143,7 @@ savefiles.register();
 writepdf.register();
 fontmatch.register();
 modelhub.register();
+freesounds.register();
 app.setName('Sudo Make Art');
 // One copy only. Starting the app again (from the launcher, say) brings the running copy back from the tray instead of opening a second one.
 const gotLock = !!process.env.SMA_MULTI || app.requestSingleInstanceLock();
