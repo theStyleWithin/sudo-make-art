@@ -66,11 +66,18 @@ function paint() {
   h('div', { class: 'dx-right' }, h('h4', {}, 'Preview'), h('div', { class: 'dx-stage' }, st.busy ? h('div', { class: 'dx-empty' }, 'Working…') : mock()),
     r && !r.quiet ? h('p', { class: ok ? 'dx-ok' : 'dx-err', role: 'status' }, ok ? '✓ Ready to save.' + (r.moves ? ' It moves.' : '') + ' ' + (r.note || '') : r.error) : h('p', { class: 'dx-ok' }, ' '),
     basket.length ? h('div', { class: 'dx-basket' }, h('b', {}, 'In this pack'), basket.map((b, i) => h('div', { class: 'dx-brow' }, h('span', {}, `${b.name} · ${A.KINDS[b.kind].label}`), h('button', { type: 'button', onclick: () => { basket.splice(i, 1); paint(); } }, 'Remove')))) : null,
-    h('div', { class: 'dx-btns' }, add, save, ...(window.SMA_ANTISOCIAL && window.SMA_ANTISOCIAL.available ? [h('button', { type: 'button', class: 'pri', disabled: st.busy || (!ok && !basket.length), title: 'Open Anti-Social and have it add this to your decorations', onclick: sendAll }, 'Send to Anti-Social')] : []), h('button', { type: 'button', onclick: () => dlg.close() }, 'Cancel')),
+    h('div', { class: 'dx-btns' }, add, save, ...(window.SMA_ACCOUNTS && window.SMA_ACCOUNTS.mode() === 'account' && A.KINDS[st.kind] ? [h('button', { type: 'button', class: 'pri', disabled: !ok || st.busy, title: 'Try this as your own avatar decoration, nameplate or banner in Sudo Make Art', onclick: useHere }, 'Use on my Sudo Make Art account')] : []), ...(window.SMA_ANTISOCIAL && window.SMA_ANTISOCIAL.available ? [h('button', { type: 'button', class: 'pri', disabled: st.busy || (!ok && !basket.length), title: 'Open Anti-Social and have it add this to your decorations', onclick: sendAll }, 'Send to Anti-Social')] : []), h('button', { type: 'button', onclick: () => dlg.close() }, 'Cancel')),
     st.say ? h('p', { class: st.say.ok ? 'dx-ok' : 'dx-err', role: 'status' }, st.say.text) : null,
     h('p', { class: 'hint' }, window.SMA_ANTISOCIAL && window.SMA_ANTISOCIAL.available ? 'Send to Anti-Social opens the app and adds it for you. Or save the .asdeco file and add it yourself: Settings → Profile decorations → Add my own decorations.' : 'Open the .asdeco file in Anti-Social: Settings → Profile decorations → Add my own decorations.')));
 }
 const cur = () => ({ kind: st.kind, name: st.name || A.KINDS[st.kind].label, ...st.src });
+function useHere() {   // try it on the open Sudo Make Art account (an avatar decoration, a nameplate or a banner)
+  const r = st.result; if (!r || !r.ok || !st.src) return;
+  let url; if (st.src.svg) url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(st.src.svg); else if (st.src.image) url = st.src.image;
+  else { st.say = { ok: false, text: 'A video can only be used in Anti-Social. Choose \u201cThis design, as a drawing\u201d or a picture file for your account.' }; paint(); return; }
+  const res = window.SMA_ACCOUNTS.setDeco(st.kind, url);
+  st.say = res.ok ? { ok: true, text: `Done: it is now your ${res.what} (see Home, and the card behind the top-right account button). Swap or remove it in Edit account.` } : { ok: false, text: res.error }; paint();
+}
 function packOf() {
   const items = [...basket]; if (st.result && st.result.ok) items.push(cur());
   const m = load(); const text = A.buildPack({ name: items.length === 1 ? items[0].name : 'My decorations', author: m.author, license: m.license }, items);

@@ -18,7 +18,10 @@ const rnd = () => Math.random().toString(36).slice(2, 10);
 const sma = window.sma && window.sma.accounts;
 let list = [];
 const ls = (f, ...a) => f.apply(localStorage, a);
-function load() { try { const o = JSON.parse(ls(getI, LKEY) || 'null'); list = o && Array.isArray(o.list) ? o.list.filter(a => a && /^[a-z0-9]{4,20}$/.test(a.id)).map(a => ({ id: a.id, name: String(a.name || 'Account').slice(0, 40), color: COLORS.includes(a.color) ? a.color : COLORS[0], avatar: typeof a.avatar === 'string' && a.avatar.startsWith('data:image/') && a.avatar.length < 400000 ? a.avatar : '', status: String(a.status || '').slice(0, 300), legacy: !!a.legacy, created: +a.created || 0 })) : []; } catch (e) { list = []; } }
+// Decorations for the account (made in New design > Profile decorations): an avatar decoration (wreath) round the picture, a nameplate behind the name and a banner on Home. Kept as small pictures.
+const DECO_KINDS = { wreath: 'avatar decoration', plate: 'nameplate', banner: 'banner' }, DECO_CAP = { wreath: 300000, plate: 200000, banner: 700000 };
+function cleanDeco(d) { const out = {}; if (d && typeof d === 'object') for (const k of Object.keys(DECO_KINDS)) { const v = d[k]; if (typeof v === 'string' && /^data:image\/(svg\+xml|png|jpeg|webp|gif)[;,]/.test(v) && v.length <= DECO_CAP[k]) out[k] = v; } return out; }
+function load() { try { const o = JSON.parse(ls(getI, LKEY) || 'null'); list = o && Array.isArray(o.list) ? o.list.filter(a => a && /^[a-z0-9]{4,20}$/.test(a.id)).map(a => ({ id: a.id, name: String(a.name || 'Account').slice(0, 40), color: COLORS.includes(a.color) ? a.color : COLORS[0], avatar: typeof a.avatar === 'string' && a.avatar.startsWith('data:image/') && a.avatar.length < 400000 ? a.avatar : '', status: String(a.status || '').slice(0, 300), legacy: !!a.legacy, created: +a.created || 0, deco: cleanDeco(a.deco) })) : []; } catch (e) { list = []; } }
 function save() { try { ls(setI, LKEY, JSON.stringify({ v: 1, list })); return true; } catch (e) { return false; } }
 load();
 
@@ -60,7 +63,12 @@ window.addEventListener('pagehide', () => { if (temporary && isTemp(NS)) { dropT
 // ---------- the pieces of the screen ----------
 const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v === true ? '' : v); } for (const kid of kids.flat()) if (kid != null) e.append(kid.nodeType ? kid : document.createTextNode(kid)); return e; };
 const initial = a => (a.name.trim()[0] || '?').toUpperCase();
-function avatar(a, size) { const e = h('span', { class: 'acct-av', style: `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.46)}px;background:${a ? a.color : '#4b4e5c'}` }); if (a && a.avatar) e.style.backgroundImage = `url("${a.avatar}")`; else e.textContent = a ? initial(a) : '👤'; return e; }
+function avatar(a, size) {
+  const e = h('span', { class: 'acct-av', style: `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.46)}px;background:${a ? a.color : '#4b4e5c'}` }); if (a && a.avatar) e.style.backgroundImage = `url("${a.avatar}")`; else e.textContent = a ? initial(a) : '👤';
+  if (a && a.deco && a.deco.wreath) { const w = Math.round(size * 1.44), off = Math.round((size - w) / 2); return h('span', { class: 'acct-wr', style: `width:${size}px;height:${size}px` }, e, h('img', { class: 'acct-over', src: a.deco.wreath, alt: '', style: `width:${w}px;height:${w}px;left:${off}px;top:${off}px` })); } // the decoration is 1.44 times the picture: its clear middle is the picture
+  return e;
+}
+const plated = (a, el) => { if (a && a.deco && a.deco.plate) { el.classList.add('acct-plated'); el.style.backgroundImage = `url("${a.deco.plate}")`; } return el; };
 function readPicture(file) { // a square 256 x 256 picture, cropped from the middle
   return new Promise((ok, no) => { if (!file || !/^image\//.test(file.type)) return no(new Error('Choose a picture file.')); const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { const s = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 256, 256); URL.revokeObjectURL(u); let d = c.toDataURL('image/png'); if (d.length > 150000) d = c.toDataURL('image/jpeg', 0.85); ok(d); }; im.onerror = () => { URL.revokeObjectURL(u); no(new Error('That picture could not be read.')); }; im.src = u; });
 }
@@ -71,22 +79,25 @@ const leave = () => setSession('');
 
 // create or edit: calls done() with the saved account
 function editor(existing, done, cancel) {
-  const first = !existing && !list.some(a => a.legacy), state = existing ? { ...existing } : { name: '', color: COLORS[list.length % COLORS.length], avatar: '', status: '', legacy: false };
+  const first = !existing && !list.some(a => a.legacy), state = existing ? { ...existing, deco: { ...(existing.deco || {}) } } : { name: '', color: COLORS[list.length % COLORS.length], avatar: '', status: '', legacy: false, deco: {} };
   const name = h('input', { type: 'text', maxlength: 40, value: state.name, placeholder: 'Your name', 'aria-label': 'Name' }), err = h('p', { class: 'acct-err', role: 'alert' });
   const prev = h('div', { class: 'acct-prev' }), sw = h('div', { class: 'acct-sw' });
-  const paint = () => { prev.replaceChildren(avatar({ ...state, name: name.value || '?' }, 88)); sw.replaceChildren(...COLORS.map(c => h('button', { type: 'button', class: 'acct-c' + (c === state.color ? ' on' : ''), style: 'background:' + c, 'aria-label': 'Colour ' + c, onclick: () => { state.color = c; paint(); } }))); };
+  const paint = () => { prev.replaceChildren(h('div', { style: 'padding:18px' }, avatar({ ...state, name: name.value || '?' }, 88))); sw.replaceChildren(...COLORS.map(c => h('button', { type: 'button', class: 'acct-c' + (c === state.color ? ' on' : ''), style: 'background:' + c, 'aria-label': 'Colour ' + c, onclick: () => { state.color = c; paint(); } }))); };
   const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async ev => { try { state.avatar = await readPicture(ev.target.files[0]); err.textContent = ''; paint(); } catch (e) { err.textContent = e.message; } ev.target.value = ''; } });
+  const decos = h('div', { class: 'acct-decos' });
+  const paintDecos = () => { decos.replaceChildren(h('div', { class: 'acct-lbl' }, 'Decorations (optional)'), ...Object.keys(DECO_KINDS).map(k => h('div', { class: 'acct-deco' }, state.deco[k] ? h('img', { src: state.deco[k], alt: '', class: 'acct-dprev ' + k }) : h('span', { class: 'acct-dprev none' }, 'none'), h('span', {}, DECO_KINDS[k][0].toUpperCase() + DECO_KINDS[k].slice(1)), state.deco[k] ? h('button', { type: 'button', onclick: () => { delete state.deco[k]; paintDecos(); paint(); } }, 'Remove') : null)), h('p', { class: 'acct-hint left' }, 'Make your own in New design → Profile decorations, then press “Use on my Sudo Make Art account”.')); };
   const bring = first ? h('input', { type: 'checkbox', checked: true, id: 'acct-bring' }) : null;
   const box = h('div', { class: 'acct-card' }, h('h2', {}, existing ? 'Edit account' : 'New account'),
     h('div', { class: 'acct-edit' }, prev, h('div', { class: 'acct-fields' }, h('label', {}, 'Name', name), h('div', { class: 'acct-lbl' }, 'Colour'), sw, h('div', { class: 'acct-btns' }, h('button', { type: 'button', onclick: () => file.click() }, state.avatar ? 'Change picture…' : 'Choose a picture…'), h('button', { type: 'button', onclick: () => { state.avatar = ''; paint(); } }, 'Remove picture')))),
+    existing ? decos : null,
     first ? h('label', { class: 'acct-bring' }, bring, ' Bring in the projects and library I already have (they stay private to this account)') : null,
     h('p', { class: 'acct-hint' }, 'Accounts are not passwords: they just keep each person’s projects, library and settings apart. Everything stays on this computer.'), err, file,
     h('div', { class: 'acct-btns end' }, h('button', { type: 'button', onclick: () => cancel && cancel() }, 'Cancel'), h('button', { type: 'button', class: 'pri', onclick: () => {
       const n = name.value.trim().replace(/\s+/g, ' '); if (!n) { err.textContent = 'Give the account a name.'; name.focus(); return; }
-      fresh(); let a; if (existing) { a = list.find(x => x.id === existing.id); if (!a) { err.textContent = 'That account is gone.'; return; } Object.assign(a, { name: n.slice(0, 40), color: state.color, avatar: state.avatar }); }
+      fresh(); let a; if (existing) { a = list.find(x => x.id === existing.id); if (!a) { err.textContent = 'That account is gone.'; return; } Object.assign(a, { name: n.slice(0, 40), color: state.color, avatar: state.avatar, deco: cleanDeco(state.deco) }); }
       else { a = { id: 'a' + rnd().slice(0, 8), name: n.slice(0, 40), color: state.color, avatar: state.avatar, status: '', legacy: !!(bring && bring.checked), created: Date.now() }; list.push(a); }
       if (!save()) { err.textContent = 'Could not save (the picture may be too big). Try a smaller one.'; if (!existing) list.pop(); return; } done(a); } }, existing ? 'Save' : 'Create account')));
-  name.addEventListener('input', paint); name.addEventListener('keydown', ev => { if (ev.key === 'Enter') box.querySelector('.pri').click(); }); paint(); setTimeout(() => name.focus(), 30); return box;
+  if (existing) paintDecos(); name.addEventListener('input', paint); name.addEventListener('keydown', ev => { if (ev.key === 'Enter') box.querySelector('.pri').click(); }); paint(); setTimeout(() => name.focus(), 30); return box;
 }
 function removeAccount(a, then) {
   if (!confirm(`Remove "${a.name}"?\n\nThis deletes the account and ALL of its projects, library, folders and settings from this computer. It cannot be undone.`)) return;
@@ -118,23 +129,36 @@ function statusBox(cls) {
   document.addEventListener('sma-status', ev => { if (document.activeElement !== t && t.value !== ev.detail) t.value = ev.detail; }); return t;
 }
 function editCurrent() {
-  const ov = h('div', { class: 'acct-modal' }); const close = () => ov.remove(); ov.append(h('div', { class: 'acct-wrap' }, editor(acct, a => { acct = a; close(); location.reload(); }, close))); document.body.append(ov);
+  const ov = h('div', { class: 'acct-modal' }); const close = () => ov.remove(); ov.append(h('div', { class: 'acct-wrap' }, editor(acct, a => { acct = a; close(); refreshUI(); }, close))); document.body.append(ov);
   if (acct) { const rm = h('button', { type: 'button', class: 'acct-remove', onclick: () => removeAccount(acct) }, 'Remove this account…'); ov.querySelector('.acct-card').append(rm); }
 }
 function chip() {
+  for (const id of ['acct-chip', 'acct-card', 'h-acct']) { const old = document.getElementById(id); if (old) old.remove(); } // rebuilt when the account changes
   const top = document.getElementById('top'); if (!top) return;
   const me = mode === 'account' ? acct : null, label = me ? me.name : 'Guest';
   const b = h('button', { id: 'acct-chip', type: 'button', class: 'dz', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', title: me ? 'Your account: ' + me.name : 'You are a guest: nothing you make is saved' }, avatar(me, 22), h('span', { class: 'acct-name' }, label));
   const card = h('div', { id: 'acct-card', hidden: true, role: 'dialog', 'aria-label': 'Account' });
-  card.append(me ? [h('div', { class: 'acct-cl' }, 'Status (only you see this)'), statusBox('acct-status')] : null, h('div', { class: 'acct-me' }, avatar(me, 48), h('div', {}, h('b', {}, label), h('small', {}, me ? 'Your projects and library are private to this account.' : 'Nothing you make as a guest is saved.'))),
+  card.append(me ? [h('div', { class: 'acct-cl' }, 'Status (only you see this)'), statusBox('acct-status')] : null, plated(me, h('div', { class: 'acct-me' }, avatar(me, 48), h('div', {}, h('b', {}, label), h('small', {}, me ? 'Your projects and library are private to this account.' : 'Nothing you make as a guest is saved.')))),
     h('div', { class: 'acct-btns' }, h('button', { type: 'button', onclick: leave }, 'Switch account'), me ? h('button', { type: 'button', onclick: () => { card.hidden = true; editCurrent(); } }, 'Edit account') : null));
   const toggle = v => { card.hidden = !v; b.setAttribute('aria-expanded', String(v)); };
   b.onclick = ev => { ev.stopPropagation(); toggle(card.hidden); }; document.addEventListener('click', ev => { if (!card.hidden && !card.contains(ev.target) && ev.target !== b) toggle(false); }); document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !card.hidden) toggle(false); });
   top.append(b); document.body.append(card);
   // the same status above the profile on the Home screen
-  const hero = document.querySelector('.home-hero'); if (hero) { const home = h('div', { id: 'h-acct' }, me ? statusBox('h-status') : null, h('div', { class: 'h-acct-row' }, avatar(me, 40), h('b', {}, label), h('small', {}, me ? '' : 'guest: nothing is saved')), h('button', { type: 'button', class: 'link', onclick: leave }, 'switch account')); hero.prepend(home); }
+  const hero = document.querySelector('.home-hero'); if (hero) { const home = h('div', { id: 'h-acct' }, me && me.deco && me.deco.banner ? h('div', { class: 'h-banner', style: `background-image:url("${me.deco.banner}")` }) : null, me ? statusBox('h-status') : null, plated(me, h('div', { class: 'h-acct-row' }, avatar(me, 40), h('b', {}, label), h('small', {}, me ? '' : 'guest: nothing is saved'))), h('button', { type: 'button', class: 'link', onclick: leave }, 'switch account')); hero.prepend(home); }
+}
+const refreshUI = () => { if (mode === 'account') chip(); };
+// use a decoration made in the Profile decorations tool on this account (called from src/decoexport.js)
+function setDeco(kind, url) {
+  if (mode !== 'account' || !acct) return { ok: false, error: 'Open an account first: a guest keeps nothing.' };
+  if (!DECO_KINDS[kind]) return { ok: false, error: 'That kind of decoration is not used for an account.' };
+  if (typeof url !== 'string' || !/^data:image\//.test(url)) return { ok: false, error: 'That picture could not be used.' };
+  if (url.length > DECO_CAP[kind]) return { ok: false, error: `That ${DECO_KINDS[kind]} is too big for an account (${Math.round(url.length / 1000)} KB; the limit is ${Math.round(DECO_CAP[kind] / 1000)} KB). Try a drawing, or a smaller picture.` };
+  fresh(); const a = list.find(x => x.id === acct.id); if (!a) return { ok: false, error: 'That account is gone.' };
+  const before = a.deco; a.deco = { ...(a.deco || {}), [kind]: url };
+  if (!save()) { a.deco = before; return { ok: false, error: 'Could not save it: the browser storage is full. Remove another decoration first.' }; }
+  acct = a; refreshUI(); return { ok: true, what: DECO_KINDS[kind] };
 }
 const start = () => { document.documentElement.dataset.account = mode; if (mode === 'pick') picker(); else chip(); };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-window.SMA_ACCOUNTS = { mode: () => mode, current: () => (acct ? { id: acct.id, name: acct.name } : null), namespace: () => NS, list: () => list.map(a => ({ id: a.id, name: a.name })), leave };
+window.SMA_ACCOUNTS = { setDeco, deco: () => ({ ...((acct && acct.deco) || {}) }), mode: () => mode, current: () => (acct ? { id: acct.id, name: acct.name } : null), namespace: () => NS, list: () => list.map(a => ({ id: a.id, name: a.name })), leave };
 })();
