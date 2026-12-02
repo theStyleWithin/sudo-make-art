@@ -26,6 +26,7 @@
 <main>
   <nav id="tools">
     <button data-add="text">T<small>Text</small></button>
+    <button id="tool-tstyle" title="Type some words and pick a ready-made look: neon, 3D, chrome, comic, graffiti, fire, gold…">🅰<small>Styles</small></button>
     <button data-add="line">／<small>Line</small></button>
     <button id="tool-ai" hidden>✨<small>AI</small></button>
     <button data-panel="sources">🗂<small>Sources</small></button>
@@ -329,7 +330,7 @@
 </section>
 <section id="home">
   <div class="home-hero"><h1>Let’s make some art</h1><input id="h-search" placeholder="Search your projects"></div>
-  <div class="home-actions"><button id="h-new" class="pri">+ New design</button><button id="h-newvideo">+ New video</button><button id="h-open">Open a file…</button><button id="h-convert" hidden>Convert images</button><button id="h-vconvert" hidden>Convert videos</button><button id="h-vtrim" hidden>Trim a video</button><button id="h-steam" hidden>Add to Steam</button><button id="h-antisocial" hidden>Import to Anti-Social</button><button id="h-folder">Open projects folder</button></div>
+  <div class="home-actions"><button id="h-new" class="pri">+ New design</button><button id="h-newvideo">+ New video</button><button id="h-open">Open a file…</button><button id="h-convert" hidden>Convert images</button><button id="h-vconvert" hidden>Convert videos</button><button id="h-vtrim" hidden>Trim a video</button><button id="h-tstyle" title="Make stylish text (neon, 3D, chrome, comic…) for a design">Text styles</button><button id="h-steam" hidden>Add to Steam</button><button id="h-antisocial" hidden>Import to Anti-Social</button><button id="h-folder">Open projects folder</button></div>
   <div class="home-bar"><h2>Recents</h2><select id="h-type"><option value="">All</option><option value="design">Designs</option><option value="video">Videos</option><option value="pixel">Pixel art</option><option value="tiles">Tilesets</option><option value="music">Songs</option><option value="game">Games</option><option value="manga">Manga</option><option value="vn">Visual novels</option><option value="tcg">Card decks</option><option value="write">Documents</option><option value="avatar">Avatars</option><option value="chara">Character cards</option></select></div>
   <div id="h-grid"></div>
 </section>
@@ -531,6 +532,13 @@
     <div id="ie-stage"><canvas id="ie-canvas"></canvas></div>
   </div>
 </dialog>
+<dialog id="tsdlg">
+  <div class="dhead"><h2>Text styles</h2><div class="dact"><button id="ts-close">Close</button></div></div>
+  <div id="ts-top"><textarea id="ts-text" rows="2" maxlength="120" spellcheck="false" placeholder="Type your words (up to 4 lines)">Hello</textarea>
+    <label>Font <select id="ts-font"></select></label><label class="cv-chk"><input id="ts-upper" type="checkbox"> CAPITALS</label>
+    <span class="sp"></span><button id="ts-save">Save as PNG</button><button id="ts-add" class="pri">Add to design</button></div>
+  <div id="ts-grid"></div><p id="ts-stat" class="hint"></p>
+</dialog>
 <input type="file" id="file" hidden>
 <script src="src/stripmeta.js"></script>
 <script src="src/ctxmenu.js"></script>
@@ -557,6 +565,7 @@
 <script src="src/vtrim.js"></script>
 <script src="src/live.js"></script>
 <script src="src/profile.js"></script>
+<script src="src/textstyles.js"></script>
 <script src="src/steam.js"></script>
 <script src="src/antisocial.js"></script>
 <script src="src/shot.js"></script>
