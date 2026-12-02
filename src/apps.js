@@ -12,6 +12,8 @@ const APPS = [
   { id: 'avatar', name: 'Sudo Make Avatar Pose', tag: 'Pose VRM characters: angles, arms and legs, faces, clothes; save poses for Manga', ready: true, beta: true, mode: 'avatar' },
   { id: 'vtuber', name: 'Sudo Make VTuber', tag: 'Be a VTuber: camera and microphone drive a VRM avatar; use it as a source in Sudo Make Live', ready: true, beta: true, mode: 'vtuber' },
   { id: 'chara', name: 'Character Card Editor', tag: 'Create a profile for an AI chat bot and export it as a PNG or JSON card', ready: true, hidden: true, mode: 'chara' },
+  { id: 'cad', name: 'Sudo Make CAD', tag: 'Design models for 3D printing: shapes, holes, combine, STL and OBJ export', ready: true, beta: true, mode: 'cad' },
+  { id: 'house', name: 'Sudo Make House', tag: 'Draw house plans, add doors, windows and furniture, then walk through them in 3D', ready: true, beta: true, mode: 'house' },
   { id: 'write', name: 'Sudo Write Stuff', tag: 'Stories, notes and scripts: write, then export as PDF, Word, LibreOffice', ready: true, mode: 'write' },
   { id: 'tiles', name: 'Sudo Make Tiles', tag: 'Tilesets, maps and Game Boy tiles', ready: true, mode: 'tiles' },
   { id: 'pixels', name: 'Sudo Make Pixels', tag: 'Pixel art, sprites and animation', ready: true, mode: 'pixels' },
