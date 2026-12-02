@@ -87,8 +87,8 @@ function pool(x, n, avg) {
     out[(c * OH + oy) * OW + ox] = avg ? m / (cip ? KH * KW : cnt || 1) : m; }
   return T([1, C, OH, OW], out);
 }
-function resize(x, scales, sizes, n) {
-  const [N, C, H, W] = x.d, mode = attrS(n, 'mode', 'nearest'), ctm = attrS(n, 'coordinate_transformation_mode', 'half_pixel'); let OH, OW;
+function resize(x, scales, sizes, n, legacyCtm) {
+  const [N, C, H, W] = x.d, mode = attrS(n, 'mode', 'nearest'), ctm = attrS(n, 'coordinate_transformation_mode', legacyCtm || 'half_pixel'); let OH, OW;
   if (sizes && sizes.a.length) { OH = sizes.a[2]; OW = sizes.a[3]; } else { OH = Math.floor(H * scales.a[2]); OW = Math.floor(W * scales.a[3]); }
   const coord = (o, L, OL) => { const sc = OL / L; if (ctm === 'align_corners') return OL > 1 ? o * (L - 1) / (OL - 1) : 0; if (ctm === 'asymmetric') return o / sc; if (ctm === 'pytorch_half_pixel') return OL > 1 ? (o + 0.5) / sc - 0.5 : 0; return (o + 0.5) / sc - 0.5; };
   const out = new Float32Array(N * C * OH * OW), ys = [], xs = [];
@@ -126,13 +126,20 @@ const OPS = {
   Sigmoid: (n, i) => { const o = new Float32Array(i[0].a.length), a = i[0].a; for (let k = 0; k < o.length; k++) o[k] = 1 / (1 + Math.exp(-a[k])); return T(i[0].d, o); },
   MaxPool: (n, i) => pool(i[0], n, false), AveragePool: (n, i) => pool(i[0], n, true), GlobalAveragePool: (n, i) => { const [, C, H, W] = i[0].d, o = new Float32Array(C); for (let c = 0; c < C; c++) { let s = 0; for (let k = 0; k < H * W; k++) s += i[0].a[c * H * W + k]; o[c] = s / (H * W); } return T([1, C, 1, 1], o); },
   Concat: (n, i) => concat(i, attrI(n, 'axis', 1)), Add: (n, i) => binary(i[0], i[1], (a, b) => a + b), Mul: (n, i) => binary(i[0], i[1], (a, b) => a * b),
+  Sub: (n, i) => binary(i[0], i[1], (a, b) => a - b), Div: (n, i) => binary(i[0], i[1], (a, b) => a / b),
+  Clip: (n, i) => { const lo = i[1] ? i[1].a[0] : (n.at.min && n.at.min.f !== undefined ? n.at.min.f : -Infinity), hi = i[2] ? i[2].a[0] : (n.at.max && n.at.max.f !== undefined ? n.at.max.f : Infinity), a = i[0].a, o = new Float32Array(a.length); for (let k = 0; k < o.length; k++) o[k] = a[k] < lo ? lo : a[k] > hi ? hi : a[k]; return T(i[0].d, o); },
+  BatchNormalization: (n, i) => { const [x, sc, bi, mu, va] = i, eps = n.at.epsilon && n.at.epsilon.f !== undefined ? n.at.epsilon.f : 1e-5, C = x.d[1], HW = x.a.length / C / x.d[0], o = new Float32Array(x.a.length); for (let c = 0; c < C; c++) { const k = sc.a[c] / Math.sqrt(va.a[c] + eps), b0 = bi.a[c] - mu.a[c] * k; for (let q = c * HW; q < (c + 1) * HW; q++) o[q] = x.a[q] * k + b0; } return T(x.d, o); },
+  Squeeze: (n, i) => { const axes = i[1] ? Array.from(i[1].a) : attrInts(n, 'axes', null), r = i[0].d.length, set = new Set(axes ? axes.map(a => a < 0 ? a + r : a) : []); return T(i[0].d.filter((v, k) => axes ? !set.has(k) : v !== 1), i[0].a, i[0].int); },
+  Pad: (n, i) => { const x = i[0], pads = i[1] ? Array.from(i[1].a) : attrInts(n, 'pads', []), cv = i[2] ? i[2].a[0] : 0, mode = attrS(n, 'mode', 'constant'), r = x.d.length, od = x.d.map((v, k) => v + pads[k] + pads[k + r]), out = new Float32Array(prod(od)), xs = strides(x.d), idx = new Array(r).fill(0);
+    const src = (k, v) => { const L = x.d[k]; let q = v - pads[k]; if (q >= 0 && q < L) return q; if (mode === 'constant') return -1; if (mode === 'edge') return q < 0 ? 0 : L - 1; if (L === 1) return 0; const P = 2 * (L - 1); q = ((q % P) + P) % P; return q < L ? q : P - q; };
+    for (let t = 0; t < out.length; t++) { let p = 0, ok = true; for (let k = 0; k < r; k++) { const q = src(k, idx[k]); if (q < 0) { ok = false; break; } p += q * xs[k]; } out[t] = ok ? x.a[p] : cv; for (let k = r - 1; k >= 0; k--) { if (++idx[k] < od[k]) break; idx[k] = 0; } } return T(od, out); },
   Dropout: (n, i) => i[0], Identity: (n, i) => i[0], Constant: n => { const t = n.at.value && n.at.value.t; if (!t) throw new Error('Unsupported Constant'); return T(t.d, t.a, t.int); },
   Shape: (n, i) => T([i[0].d.length], Float64Array.from(i[0].d), true),
   Gather: (n, i) => { const x = i[0], idx = i[1], ax = attrI(n, 'axis', 0); if (ax !== 0) throw new Error('Gather: only axis 0'); const inner = prod(x.d.slice(1)), out = new x.a.constructor(idx.a.length * inner); idx.a.forEach((k, j) => { const kk = k < 0 ? k + x.d[0] : k; out.set(x.a.subarray(kk * inner, (kk + 1) * inner), j * inner); }); return T([...idx.d, ...x.d.slice(1)], out, x.int); },
   Unsqueeze: (n, i) => { const axes = i[1] ? Array.from(i[1].a) : attrInts(n, 'axes', []), d = i[0].d.slice(), r = d.length + axes.length; for (const a0 of axes.map(a => a < 0 ? a + r : a).sort((a, b) => a - b)) d.splice(a0, 0, 1); return T(d, i[0].a, i[0].int); },
   Slice: (n, i) => slice(i[0], i[1], i[2], i[3], i[4]),
   Cast: (n, i) => { const to = attrI(n, 'to', 1), a = i[0].a; if (to === 7 || to === 6) { const o = new Float64Array(a.length); for (let k = 0; k < o.length; k++) o[k] = Math.trunc(a[k]); return T(i[0].d, o, true); } const o = new Float32Array(a.length); o.set(a); return T(i[0].d, o); },
-  Resize: (n, i) => resize(i[0], i[2], i[3], n),
+  Resize: (n, i) => i.length === 2 ? resize(i[0], i[1], null, n, 'asymmetric') : resize(i[0], i[2], i[3], n),
   Reshape: (n, i) => { const d = Array.from(i[1].a), src = i[0].d; let neg = -1; const nd = d.map((v, k) => v === 0 ? src[k] : v); nd.forEach((v, k) => { if (v === -1) neg = k; }); if (neg >= 0) nd[neg] = prod(src) / prod(nd.filter((_, k) => k !== neg)); return T(nd, i[0].a, i[0].int); },
   Flatten: (n, i) => { const ax = attrI(n, 'axis', 1); return T([prod(i[0].d.slice(0, ax)), prod(i[0].d.slice(ax))], i[0].a, i[0].int); },
   Softmax: (n, i) => { const x = i[0], L = x.d[x.d.length - 1], o = new Float32Array(x.a.length); for (let r = 0; r < x.a.length / L; r++) { let m = -Infinity; for (let k = 0; k < L; k++) m = Math.max(m, x.a[r * L + k]); let s = 0; for (let k = 0; k < L; k++) { o[r * L + k] = Math.exp(x.a[r * L + k] - m); s += o[r * L + k]; } for (let k = 0; k < L; k++) o[r * L + k] /= s; } return T(x.d, o); },

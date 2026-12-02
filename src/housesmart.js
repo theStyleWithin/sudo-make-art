@@ -52,6 +52,21 @@ async function name(cv, onProgress) {
   const r = await ask({ cmd: 'run', name: 'squeezenet1.1-7.onnx', input: tensor(cv, CLS, '255') }, null, onProgress), a = r.out.a; let m = -Infinity; for (const v of a) m = Math.max(m, v); let s = 0; const e = Array.from(a, v => { const x = Math.exp(v - m); s += x; return x; });
   return e.map((v, i) => ({ name: labels[i] || 'object ' + i, p: v / s })).sort((x, y) => y.p - x.p).slice(0, 3);
 }
+// ---------- 3D shape: how far away each part of the photo is (MiDaS small), turned into a coarse relief grid for one object ----------
+const RG = 32; let dcache = { cv: null, g: null };
+async function depthMap(cv, onProgress) {
+  if (dcache.cv === cv) return dcache.g; await ensure('midas-small.onnx'); const t = tensor(cv, SEG, '255'), r = await ask({ cmd: 'run', name: 'midas-small.onnx', input: t }, null, onProgress); dcache = { cv, g: r.out.a }; return r.out.a;
+}
+const inside = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+// returns base64 of (RG+1)^2 bytes: 255 = nearest to the camera, 0 = farthest, within the object's bounding box (pts in photo pixels)
+async function relief(cv, pts, onProgress) {
+  const d = await depthMap(cv, onProgress), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(2, Math.max(...xs) - x0), bh = Math.max(2, Math.max(...ys) - y0);
+  const samp = (x, y) => { const gx = Math.max(0, Math.min(SEG - 1, x / cv.width * SEG - 0.5)), gy = Math.max(0, Math.min(SEG - 1, y / cv.height * SEG - 0.5)), ix = Math.floor(gx), iy = Math.floor(gy), jx = Math.min(SEG - 1, ix + 1), jy = Math.min(SEG - 1, iy + 1), fx = gx - ix, fy = gy - iy; return (d[iy * SEG + ix] * (1 - fx) + d[iy * SEG + jx] * fx) * (1 - fy) + (d[jy * SEG + ix] * (1 - fx) + d[jy * SEG + jx] * fx) * fy; };
+  const raw = [], inn = [], n1 = RG + 1; for (let gy = 0; gy < n1; gy++) for (let gx = 0; gx < n1; gx++) { const x = x0 + gx / RG * bw, y = y0 + gy / RG * bh, v = samp(x, y); raw.push(v); if (inside(pts, x, y)) inn.push(v); }
+  const sorted = (inn.length > 8 ? inn : raw).slice().sort((a, b) => a - b), lo = sorted[Math.floor(sorted.length * 0.05)], hi = sorted[Math.floor(sorted.length * 0.95)], span = hi - lo || 1, bytes = new Uint8Array(raw.length);
+  const nrm = raw.map(v => Math.max(0, Math.min(1, (v - lo) / span))), sm = nrm.map((v, i) => { const x = i % n1, y = (i / n1) | 0; let t = 0, c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < n1 && yy < n1) { t += nrm[yy * n1 + xx]; c++; } } return t / c; }); // a light blur so single noisy cells do not become spikes
+  sm.forEach((v, i) => { bytes[i] = Math.round(v * 255); }); let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); }); return btoa(bin);
+}
 // ---------- what this PC can do ----------
 function report(hw) { // hw from sma.ai.hardware() (null when not the desktop app)
   const rows = [], add = (level, title, text) => rows.push({ level, title, text });
@@ -64,8 +79,9 @@ function report(hw) { // hw from sma.ai.hardware() (null when not the desktop ap
     else if (free < 2 || cores < 4) { level = 'warn'; text = `Works but will be slow and may make the PC sluggish while it runs: ${cores} cores, ${free.toFixed(1)} GB memory free. About 9.6 MB to download. You can outline objects by hand instead.`; }
     add(level, 'Smart cut-out and naming (beta)', text);
   }
+  if (hw) { const free = hw.ramFree / 1024; add(free < 1 ? 'no' : free < 2 || hw.cores < 4 ? 'warn' : 'ok', '3D shape from a photo (beta)', `Optional download of 66.8 MB (MiDaS small). Gives a cut-out a relief shape. Processor only, never the graphics card, about 0.4 GB of memory and roughly 10 to 40 seconds per photo. Your PC: ${hw.cores} cores, ${free.toFixed(1)} GB memory free.` + (free < 1 ? ' Not recommended with this little free memory.' : free < 2 || hw.cores < 4 ? ' It will be slow on this PC.' : '')); }
   const g = hw && hw.gpu; add('no', 'Full photo-to-3D AI models (not included)', 'These run on the graphics card, need roughly 8 GB of video memory, and keep it at 100% for a while. ' + (hw ? (g ? `Your graphics card: ${g.name}, ${(g.vramTotal / 1024).toFixed(1)} GB. ` + (g.vramTotal < 8000 ? 'We recommend against installing one on this PC: it could freeze games, video and the desktop while it runs.' : 'Possible on this PC, but it is not part of this app; close games and video editors first if you try one.') : 'We could not read your graphics card, so we cannot say whether it would cope. When in doubt, do not install one.') : 'Not available here.'));
   return rows;
 }
-window.SMA_housesmart = { outline, name, report, simplify, trace, component, status: () => window.sma && window.sma.housemodels ? window.sma.housemodels.status() : null };
+window.SMA_housesmart = { outline, name, relief, report, simplify, trace, component, status: () => window.sma && window.sma.housemodels ? window.sma.housemodels.status() : null };
 })();

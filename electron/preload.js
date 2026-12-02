@@ -124,10 +124,10 @@ contextBridge.exposeInMainWorld('sma', {
   },
   housemodels: {
     status: () => ipcRenderer.invoke('housemodels:status'),
-    download: () => ipcRenderer.invoke('housemodels:download'),
+    download: pack => ipcRenderer.invoke('housemodels:download', pack),
     cancel: () => ipcRenderer.invoke('housemodels:cancel'),
     read: name => ipcRenderer.invoke('housemodels:read', name),
-    remove: () => ipcRenderer.invoke('housemodels:remove'),
+    remove: pack => ipcRenderer.invoke('housemodels:remove', pack),
     folder: () => ipcRenderer.invoke('housemodels:folder'),
     onProgress: cb => { const f = (e, v) => cb(v); ipcRenderer.on('housemodels:progress', f); return () => ipcRenderer.removeListener('housemodels:progress', f); },
   },
