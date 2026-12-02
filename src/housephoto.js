@@ -89,6 +89,7 @@ function openDlg() {
   cv.onpointerdown = e => {
     if (!src) return; const [x, y] = pos(e);
     if (mode === 'color') { const c = src.getContext('2d'), px = c.getImageData(Math.max(0, Math.min(src.width - 1, Math.round(x))), Math.max(0, Math.min(src.height - 1, Math.round(y))), 1, 1).data; pick = { x, y, hex: '#' + hex2(px[0]) + hex2(px[1]) + hex2(px[2]) }; sw.style.background = pick.hex; sw.textContent = pick.hex; draw(); return; }
+    if (awaitClick && mode === 'object') { awaitClick = false; window.SMA_housesmart.outline(src, [x, y]).then(o => { if (o) { pts = o; draw(); step(); } }).catch(err => say(err.message)); return; }
     dragI = pts.findIndex(p => dist(p, [x, y]) * scale < 11); if (dragI >= 0) { cv.setPointerCapture(e.pointerId); return; }
     if (pts.length < need()) { pts.push([x, y]); traced = null; draw(); step(); }
   };
@@ -108,6 +109,32 @@ function openDlg() {
   const jpeg = (c, max) => { const k = Math.min(1, max / Math.max(c.width, c.height)), o = document.createElement('canvas'); o.width = Math.round(c.width * k); o.height = Math.round(c.height * k); const x = o.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height); x.drawImage(c, 0, 0, o.width, o.height); return o.toDataURL('image/jpeg', 0.82); };
   const bnd = A.bounds(), defX = bnd ? Math.round(bnd.x1 + 100) : 0, defY = bnd ? Math.round(bnd.y0) : 0;
   const sw = el('span', { class: 'hp-sw' }, 'no colour yet');
+  // ---------- smart cut-out (optional download, beta) and what this PC can do ----------
+  const HM = window.sma && window.sma.housemodels, SM = window.SMA_housesmart, hwP = window.sma && window.sma.ai ? window.sma.ai.hardware().catch(() => null) : Promise.resolve(null);
+  const hw = el('details', { class: 'hp-hw', open: true }, el('summary', {}, 'What can this PC do?'), el('p', { class: 'hp-note' }, 'Checking your PC...'));
+  hwP.then(h => { const rows = SM.report(h); hw.rows = rows; hw.replaceChildren(el('summary', {}, 'What can this PC do?'), ...rows.map(r => el('p', { class: 'hp-row ' + r.level }, el('b', {}, (r.level === 'ok' ? '✓ ' : r.level === 'warn' ? '⚠ ' : '✗ ') + r.title + ': '), r.text))); });
+  let awaitClick = false;
+  function smartBox(nameInput) {
+    const box = el('div', { class: 'hp-smart' }), prog = el('progress', { max: 1, value: 0, hidden: true }), line = el('p', { class: 'hp-note' });
+    const busy = on => { prog.hidden = !on; box.querySelectorAll('button').forEach(b => { b.disabled = on; }); }, pr = v => { prog.value = v; };
+    const run = async fn => { busy(true); try { await fn(); } catch (e) { line.textContent = e.message; } busy(false); };
+    async function render() {
+      box.replaceChildren(el('b', {}, 'Smart cut-out (beta)'));
+      if (!HM || !SM) return box.append(el('p', { class: 'hp-note' }, 'Desktop app only. Click around objects by hand below.'));
+      const st = await HM.status(), have = st.files.every(f => st.installed[f.name]), mb = (st.total / 1048576).toFixed(1);
+      if (!have) {
+        box.append(el('p', { class: 'hp-note' }, `Finds and names objects in your photos. Optional: it needs a one-time download of ${mb} MB (three small files from GitHub, checked against fixed checksums), and nothing is downloaded until you click. It uses your processor only, never your graphics card.`),
+          el('button', { type: 'button', onclick: () => run(async () => { const row = (hw.rows || []).find(r => /Smart cut-out/.test(r.title)); if (row && row.level !== 'ok' && !confirm((row.level === 'no' ? 'Not recommended on this PC.\n\n' : 'Heads up.\n\n') + row.text + '\n\nDownload anyway?')) return; prog.hidden = false; line.textContent = 'Downloading...'; const off = HM.onProgress(pr); try { await HM.download(); } finally { off(); } render(); }) }, 'Download smart cut-out (' + mb + ' MB)'), prog, line);
+        return;
+      }
+      box.append(el('button', { type: 'button', title: 'Takes about 15 to 60 seconds. The window stays usable.', onclick: () => run(async () => { if (!src) throw new Error('Choose a photo first.'); line.textContent = 'Looking for the main object... this takes a little while on a processor.'; const t0 = Date.now(), o = await SM.outline(src, null, pr); if (!o) throw new Error('Nothing stood out. Click around the object by hand.'); pts = o; traced = null; draw(); step(); line.textContent = `Found it in ${Math.round((Date.now() - t0) / 1000)} s (${o.length} points). Drag points to fix them, or press "Pick another blob" and click a different object.`; }) }, 'Find the main object'),
+        el('button', { type: 'button', onclick: () => { awaitClick = true; line.textContent = 'Now click the object you want (inside what the model found).'; } }, 'Pick another blob'),
+        el('button', { type: 'button', onclick: () => run(async () => { if (!src) throw new Error('Choose a photo first.'); const o = pts.length >= 3 ? pts : [[0, 0], [src.width, 0], [src.width, src.height], [0, src.height]], xs = o.map(p => p[0]), ys = o.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(2, Math.max(...xs) - x0), bh = Math.max(2, Math.max(...ys) - y0), c = document.createElement('canvas'); c.width = Math.round(bw); c.height = Math.round(bh); c.getContext('2d').drawImage(src, x0, y0, bw, bh, 0, 0, c.width, c.height); line.textContent = 'Working out what it is...'; const top = await SM.name(c, pr); line.replaceChildren('It looks like: ', ...top.map(t => el('button', { type: 'button', onclick: () => { nameInput.value = t.name; } }, `${t.name} (${Math.round(t.p * 100)}%)`))); }) }, 'What is it?'),
+        el('button', { type: 'button', onclick: async () => { if (confirm('Delete the downloaded smart cut-out files?')) { await HM.remove(); render(); } } }, 'Remove downloads'), el('button', { type: 'button', onclick: () => HM.folder() }, 'Open folder'), prog, line);
+      prog.hidden = true;
+    }
+    render(); return box;
+  }
   // panels per mode
   function panel() {
     pts = []; traced = null; draw(); step(); body.replaceChildren();
@@ -124,13 +151,13 @@ function openDlg() {
         el('button', { type: 'button', onclick: () => { const w = parseFloat(wI.value) * U; if (pts.length < 4 || !(w > 0)) return say('Click four corners and type the real width first.'); let d = parseFloat(dI.value) * U; if (!(d > 0)) d = w * estimateRatio(pts, src.width, src.height); const m = 1400 / Math.max(w, d), out = rectify(src, pts, Math.max(8, Math.round(w * m)), Math.max(8, Math.round(d * m))); if (!out) return say('Those corners do not make a rectangle. Drag them and try again.');
           const x = (parseFloat(xI.value) || 0), y = (parseFloat(yI.value) || 0); try { const uid = A.addUnder(jpeg(out, 1400), x, y, w, d, 0.85); if (mk.checked) A.addRoom(name.value || 'Room', x, y, w, d, avgColor(out), tx.checked ? uid : undefined); A.focus(x, y, w, d); say(`Placed a ${Math.round(w) / 100} × ${Math.round(d) / 100} m floor${mk.checked ? ' with walls' : ''}. Add doors, windows and furniture from the list.`); } catch (e) { say(e.message); } } }, 'Straighten and place'));
     } else if (mode === 'object') {
-      const [l1, wI] = num('Real width (cm)', '', 'e.g. 95'), [l2, hI] = num('Real height (cm), or empty to keep the photo proportions', '', 'auto'), [l3, dI] = num('Depth front to back (cm)', 10), [l4, zI] = num('Raise above the floor (cm)', 0), [l5, xI] = num('Put it at x (cm)', bnd ? Math.round((bnd.x0 + bnd.x1) / 2) : 0), [l6, yI] = num('and y (cm)', bnd ? Math.round((bnd.y0 + bnd.y1) / 2) : 0), name = el('input', { type: 'text', value: 'Photo object', maxlength: 40 }), how = el('select', {}, el('option', { value: 'up' }, 'Stands up (TV, lamp, teddy bear...)'), el('option', { value: 'flat' }, 'Lies flat (phone on a table, rug...)')), on = el('select', {}, ...[['On the floor', 0], ['On a table (75)', 75], ['On a counter (90)', 90], ['On a bed (55)', 55], ['On a sofa (45)', 45], ['On a shelf or other: type below', null]].map(([t, v]) => el('option', { value: v ?? '' }, t)));
+      const [l1, wI] = num('Real width (cm)', '', 'e.g. 95'), [l2, hI] = num('Real height (cm), or empty to keep the photo proportions', '', 'auto'), [l3, dI] = num('Depth front to back (cm)', 10), [l4, zI] = num('Raise above the floor (cm)', 0), [l5, xI] = num('Put it at x (cm)', bnd ? Math.round((bnd.x0 + bnd.x1) / 2) : 0), [l6, yI] = num('and y (cm)', bnd ? Math.round((bnd.y0 + bnd.y1) / 2) : 0), name = el('input', { type: 'text', value: 'Photo object', maxlength: 40 }), bodySel = el('select', {}, el('option', { value: 'slab' }, 'Flat slab (TV, phone, box)'), el('option', { value: 'round' }, 'Rounded (teddy bear, lamp, pot)')), how = el('select', {}, el('option', { value: 'up' }, 'Stands up (TV, lamp, teddy bear...)'), el('option', { value: 'flat' }, 'Lies flat (phone on a table, rug...)')), on = el('select', {}, ...[['On the floor', 0], ['On a table (75)', 75], ['On a counter (90)', 90], ['On a bed (55)', 55], ['On a sofa (45)', 45], ['On a shelf or other: type below', null]].map(([t, v]) => el('option', { value: v ?? '' }, t)));
       name.onkeydown = e => e.stopPropagation(); on.onchange = () => { if (on.value !== '') zI.value = on.value; };
-      body.append(el('label', {}, 'Name', name), el('label', {}, 'How it sits', how), l1, l2, l3, el('label', {}, 'Sits', on), l4, l5, l6,
+      body.append(smartBox(name), el('label', {}, 'Name', name), el('label', {}, 'How it sits', how), el('label', {}, 'Body behind the picture', bodySel), l1, l2, l3, el('label', {}, 'Sits', on), l4, l5, l6,
         el('button', { type: 'button', onclick: () => { if (!src) return say('Choose a photo first.'); const o = pts.length >= 3 ? pts : [[0, 0], [src.width, 0], [src.width, src.height], [0, src.height]], xs = o.map(p => p[0]), ys = o.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(1, Math.max(...xs) - x0), bh = Math.max(1, Math.max(...ys) - y0), flat = how.value === 'flat';
           let w = parseFloat(wI.value), h = parseFloat(hI.value); if (!(w > 0)) return say('Type the real width of the object in cm first.'); if (!(h > 0)) h = w * bh / bw;
           const k = Math.min(1, 512 / Math.max(bw, bh)), c = document.createElement('canvas'); c.width = Math.max(2, Math.round(bw * k)); c.height = Math.max(2, Math.round(bh * k)); const x = c.getContext('2d'); x.beginPath(); o.forEach((p, i) => x[i ? 'lineTo' : 'moveTo']((p[0] - x0) * k, (p[1] - y0) * k)); x.closePath(); x.clip(); x.drawImage(src, x0, y0, bw, bh, 0, 0, c.width, c.height);
-          try { A.addObject({ url: c.toDataURL('image/png'), name: name.value || 'Photo object', mode: how.value, w: Math.min(w, 2000), d: flat ? Math.min(h, 2000) : Math.max(1, Math.min(parseFloat(dI.value) || 10, 500)), h: flat ? 2 : Math.min(h, 1000), z: Math.max(0, parseFloat(zI.value) || 0), x: parseFloat(xI.value) || 0, y: parseFloat(yI.value) || 0, color: avgColor(c), outline: o.map(p => [(p[0] - x0) / bw, (p[1] - y0) / bh]) }); say('Added to the plan. Drag it into place, press R to turn it, and open the 3D view to see it.'); pts = []; draw(); step(); } catch (e) { say(e.message); } } }, 'Add to the plan'));
+          try { A.addObject({ url: c.toDataURL('image/png'), name: name.value || 'Photo object', mode: how.value, body: bodySel.value, w: Math.min(w, 2000), d: flat ? Math.min(h, 2000) : Math.max(1, Math.min(parseFloat(dI.value) || 10, 500)), h: flat ? 2 : Math.min(h, 1000), z: Math.max(0, parseFloat(zI.value) || 0), x: parseFloat(xI.value) || 0, y: parseFloat(yI.value) || 0, color: avgColor(c), outline: o.map(p => [(p[0] - x0) / bw, (p[1] - y0) / bh]) }); say('Added to the plan. Drag it into place, press R to turn it, and open the 3D view to see it.'); pts = []; draw(); step(); } catch (e) { say(e.message); } } }, 'Add to the plan'));
     } else {
       const sel = el('select', {}, ...A.targets().map((t, i) => el('option', { value: i }, t.label)));
       body.append(el('span', {}, 'Colour from the photo: ', sw), el('label', {}, 'Colour this', sel), el('button', { type: 'button', onclick: () => { const t = A.targets()[+sel.value]; if (!pick || !t) return say(t ? 'Click a spot in the photo first.' : 'Draw a room or add furniture first.'); A.setColor(t.l, t.id, pick.hex); say('Colour applied. Open 3D view to see it.'); } }, 'Apply'));
@@ -142,7 +169,7 @@ function openDlg() {
   const dlg = el('div', { id: 'hp-dlg', role: 'dialog', 'aria-label': 'Plan from photos' }, el('div', { class: 'hp-box' },
     el('div', { class: 'hp-head' }, el('b', {}, 'Plan from photos'), el('span', { class: 'hp-beta' }, 'beta'), el('span', { class: 'sp' }), el('button', { type: 'button', onclick: close, 'aria-label': 'Close' }, '✕')),
     el('p', { class: 'hp-note' }, 'Works on this computer only. You mark the corners and give one real measurement; the photo is straightened to real size under your plan. Fully automatic reconstruction of rooms and furniture from many photos is not built yet, and cut-outs are flat pictures with a body behind them, so they look right from the front and rough from the side.'),
-    file, tabs, el('div', { class: 'hp-main' }, cv, body), msg, list));
+    hw, file, tabs, el('div', { class: 'hp-main' }, cv, body), msg, list));
   document.body.append(dlg); dlg.addEventListener('keydown', e => { if (e.key === 'Escape') close(); }); document.addEventListener('sma-edit', unders); unders(); panel();
 }
 })();

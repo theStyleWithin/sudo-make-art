@@ -122,6 +122,15 @@ contextBridge.exposeInMainWorld('sma', {
     del: id => ipcRenderer.invoke('projects:del', id),
     folder: () => ipcRenderer.invoke('projects:folder'),
   },
+  housemodels: {
+    status: () => ipcRenderer.invoke('housemodels:status'),
+    download: () => ipcRenderer.invoke('housemodels:download'),
+    cancel: () => ipcRenderer.invoke('housemodels:cancel'),
+    read: name => ipcRenderer.invoke('housemodels:read', name),
+    remove: () => ipcRenderer.invoke('housemodels:remove'),
+    folder: () => ipcRenderer.invoke('housemodels:folder'),
+    onProgress: cb => { const f = (e, v) => cb(v); ipcRenderer.on('housemodels:progress', f); return () => ipcRenderer.removeListener('housemodels:progress', f); },
+  },
   ai: {
     hardware: () => ipcRenderer.invoke('ai:hardware'),
     settings: () => ipcRenderer.invoke('ai:settings'),

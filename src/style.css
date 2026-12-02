@@ -770,3 +770,6 @@ dialog.p3-dlg{width:min(980px,96vw);max-height:94vh;padding:0;border:1px solid v
 #hp-dlg .hp-side{display:flex;flex-direction:column;gap:8px;min-width:230px;flex:1}#hp-dlg .hp-side label{display:flex;flex-direction:column;gap:2px;font-size:12px}#hp-dlg .hp-side .hp-chk{flex-direction:row;gap:6px;align-items:center}
 #hp-dlg .hp-sw{display:inline-block;min-width:70px;padding:2px 6px;border-radius:5px;border:1px solid var(--line);color:#fff;text-shadow:0 0 3px #000}
 #hp-dlg .hp-list>div{display:flex;gap:8px;align-items:center;font-size:12px}
+#hp-dlg .hp-hw{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px}#hp-dlg .hp-hw summary{cursor:pointer;font-weight:600}
+#hp-dlg .hp-row{margin:4px 0}#hp-dlg .hp-row.warn{color:#f0c040}#hp-dlg .hp-row.no{color:#f08a80}#hp-dlg .hp-row.ok b{color:#7bd88f}
+#hp-dlg .hp-smart{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:8px;padding:8px}#hp-dlg .hp-smart progress{width:100%}
