@@ -21,7 +21,10 @@ const ls = (f, ...a) => f.apply(localStorage, a);
 // Decorations for the account (made in New design > Profile decorations): an avatar decoration (wreath) round the picture, a nameplate behind the name and a banner on Home. Kept as small pictures.
 const DECO_KINDS = { wreath: 'avatar decoration', plate: 'nameplate', banner: 'banner' }, DECO_CAP = { wreath: 300000, plate: 200000, banner: 700000 };
 function cleanDeco(d) { const out = {}; if (d && typeof d === 'object') for (const k of Object.keys(DECO_KINDS)) { const v = d[k]; if (typeof v === 'string' && /^data:image\/(svg\+xml|png|jpeg|webp|gif)[;,]/.test(v) && v.length <= DECO_CAP[k]) out[k] = v; } return out; }
-function load() { try { const o = JSON.parse(ls(getI, LKEY) || 'null'); list = o && Array.isArray(o.list) ? o.list.filter(a => a && /^[a-z0-9]{4,20}$/.test(a.id)).map(a => ({ id: a.id, name: String(a.name || 'Account').slice(0, 40), color: COLORS.includes(a.color) ? a.color : COLORS[0], avatar: typeof a.avatar === 'string' && a.avatar.startsWith('data:image/') && a.avatar.length < 400000 ? a.avatar : '', status: String(a.status || '').slice(0, 300), legacy: !!a.legacy, created: +a.created || 0, deco: cleanDeco(a.deco) })) : []; } catch (e) { list = []; } }
+// A lock (set in Settings): 'curtain' = a passcode that hides the account (not encryption); 'vault' = the passcode also encrypts the projects (see src/vault.js).
+const B64 = /^[A-Za-z0-9+\/=]{8,2000}$/;
+function cleanLock(l) { if (!l || typeof l !== 'object' || !['curtain', 'vault'].includes(l.type) || !B64.test(l.salt || '')) return null; const it = +l.it; if (!(it >= 1000 && it <= 5000000)) return null; if (l.type === 'curtain' ? !B64.test(l.hash || '') : !B64.test(l.wrap || '')) return null; return { type: l.type, kind: l.kind === 'pin' ? 'pin' : 'pass', salt: l.salt, it, ...(l.type === 'curtain' ? { hash: l.hash } : { wrap: l.wrap }) }; }
+function load() { try { const o = JSON.parse(ls(getI, LKEY) || 'null'); list = o && Array.isArray(o.list) ? o.list.filter(a => a && /^[a-z0-9]{4,20}$/.test(a.id)).map(a => ({ id: a.id, name: String(a.name || 'Account').slice(0, 40), color: COLORS.includes(a.color) ? a.color : COLORS[0], avatar: typeof a.avatar === 'string' && a.avatar.startsWith('data:image/') && a.avatar.length < 400000 ? a.avatar : '', status: String(a.status || '').slice(0, 300), legacy: !!a.legacy, created: +a.created || 0, deco: cleanDeco(a.deco), lock: cleanLock(a.lock) })) : []; } catch (e) { list = []; } }
 function save() { try { ls(setI, LKEY, JSON.stringify({ v: 1, list })); return true; } catch (e) { return false; } }
 load();
 
@@ -110,7 +113,7 @@ function removeAccount(a, then) {
 function picker() {
   const ov = h('div', { id: 'acct-pick', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Who is using Sudo Make Art' }); document.body.append(ov);
   const show = () => {
-    fresh(); const tiles = list.map(a => { const t = h('div', { class: 'acct-tilewrap' }, h('button', { type: 'button', class: 'acct-tile', title: 'Open ' + a.name, onclick: () => open(a) }, avatar(a, 96), h('b', {}, a.name), a.status ? h('small', {}, a.status.slice(0, 60)) : null), h('span', { class: 'acct-tm' }, h('button', { type: 'button', title: 'Edit', 'aria-label': 'Edit ' + a.name, onclick: () => form(a) }, '✎'), h('button', { type: 'button', title: 'Remove', 'aria-label': 'Remove ' + a.name, onclick: () => removeAccount(a, show) }, '×'))); return t; });
+    fresh(); const tiles = list.map(a => { const t = h('div', { class: 'acct-tilewrap' }, h('button', { type: 'button', class: 'acct-tile', title: 'Open ' + a.name, onclick: () => open(a) }, avatar(a, 96), h('b', {}, (a.lock ? '🔒 ' : '') + a.name), a.status ? h('small', {}, a.status.slice(0, 60)) : null), h('span', { class: 'acct-tm' }, h('button', { type: 'button', title: 'Edit', 'aria-label': 'Edit ' + a.name, onclick: () => form(a) }, '✎'), h('button', { type: 'button', title: 'Remove', 'aria-label': 'Remove ' + a.name, onclick: () => removeAccount(a, show) }, '×'))); return t; });
     ov.replaceChildren(h('div', { class: 'acct-wrap' }, h('h1', {}, list.length ? 'Who’s using Sudo Make Art?' : 'Welcome to Sudo Make Art'),
       list.length ? null : h('p', { class: 'acct-hint' }, 'Make an account to keep your own projects and library, or just carry on as a guest.'),
       h('div', { class: 'acct-tiles' }, tiles, h('div', { class: 'acct-tilewrap' }, h('button', { type: 'button', class: 'acct-tile add', onclick: () => form(null) }, h('span', { class: 'acct-av plus' }, '+'), h('b', {}, 'New account')))),
@@ -139,7 +142,7 @@ function chip() {
   const b = h('button', { id: 'acct-chip', type: 'button', class: 'dz', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', title: me ? 'Your account: ' + me.name : 'You are a guest: nothing you make is saved' }, avatar(me, 22), h('span', { class: 'acct-name' }, label));
   const card = h('div', { id: 'acct-card', hidden: true, role: 'dialog', 'aria-label': 'Account' });
   card.append(me ? [h('div', { class: 'acct-cl' }, 'Status (only you see this)'), statusBox('acct-status')] : null, plated(me, h('div', { class: 'acct-me' }, avatar(me, 48), h('div', {}, h('b', {}, label), h('small', {}, me ? 'Your projects and library are private to this account.' : 'Nothing you make as a guest is saved.')))),
-    h('div', { class: 'acct-btns' }, h('button', { type: 'button', onclick: leave }, 'Switch account'), me ? h('button', { type: 'button', onclick: () => { card.hidden = true; editCurrent(); } }, 'Edit account') : null));
+    h('div', { class: 'acct-btns' }, h('button', { type: 'button', onclick: leave }, 'Switch account'), me ? h('button', { type: 'button', onclick: () => { card.hidden = true; editCurrent(); } }, 'Edit account') : null, me ? h('button', { type: 'button', id: 'acct-settings', onclick: () => { card.hidden = true; if (window.SMA_SETTINGS) window.SMA_SETTINGS.open(); } }, 'Settings') : null));
   const toggle = v => { card.hidden = !v; b.setAttribute('aria-expanded', String(v)); };
   b.onclick = ev => { ev.stopPropagation(); toggle(card.hidden); }; document.addEventListener('click', ev => { if (!card.hidden && !card.contains(ev.target) && ev.target !== b) toggle(false); }); document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !card.hidden) toggle(false); });
   top.append(b); document.body.append(card);
@@ -158,7 +161,12 @@ function setDeco(kind, url) {
   if (!save()) { a.deco = before; return { ok: false, error: 'Could not save it: the browser storage is full. Remove another decoration first.' }; }
   acct = a; refreshUI(); return { ok: true, what: DECO_KINDS[kind] };
 }
-const start = () => { document.documentElement.dataset.account = mode; if (mode === 'pick') picker(); else chip(); };
+const start = () => { document.documentElement.dataset.account = mode; if (mode === 'pick') picker(); else { chip(); if (mode === 'account' && acct && acct.lock && window.SMA_GATE) window.SMA_GATE(); } };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-window.SMA_ACCOUNTS = { setDeco, deco: () => ({ ...((acct && acct.deco) || {}) }), mode: () => mode, current: () => (acct ? { id: acct.id, name: acct.name } : null), namespace: () => NS, list: () => list.map(a => ({ id: a.id, name: a.name })), leave };
+window.SMA_ACCOUNTS = { setDeco, deco: () => ({ ...((acct && acct.deco) || {}) }), mode: () => mode, current: () => (acct ? { id: acct.id, name: acct.name } : null), namespace: () => NS, lock: () => (acct && acct.lock ? acct.lock.type : 'none'), list: () => list.map(a => ({ id: a.id, name: a.name })), leave };
+// what src/vault.js and src/acctsettings.js need (not for other scripts)
+window.SMA_ACCOUNTS_INT = { h, avatar, plated, editCurrent, removeAccount: () => acct && removeAccount(acct), DECO_KINDS, DECO_CAP, cleanLock,
+  me: () => (mode === 'account' ? acct : null),
+  update(patch) { fresh(); const a = acct && list.find(x => x.id === acct.id); if (!a) return false; const before = { ...a }; Object.assign(a, patch); if (!save()) { Object.assign(a, before); return false; } acct = a; return true; },
+  refresh: () => refreshUI() };
 })();
