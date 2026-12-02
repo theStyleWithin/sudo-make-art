@@ -696,8 +696,17 @@ async function exportIcons(kind, xml) {
   const files = []; for (const s of [16, 22, 24, 32, 48, 64, 96, 128, 192, 256, 512]) files.push({ name: `icon-theme/${s}x${s}/apps/${slug}.png`, data: await pngAt(img, s) });
   files.push({ name: `icon-theme/scalable/apps/${slug}.svg`, data: new TextEncoder().encode(xml) }); download(slug + '-icons.zip', makeZip(files));
 }
+async function printDesign() { // every page of the design, as pictures, to the shared print dialog (src/printer.js)
+  const keep = doc.cur, items = [], dpi = doc.dpi || 96;
+  try { for (let i = 0; i < doc.pages.length; i++) {
+    goPage(i); const xml = cleanSVG(), img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml); });
+    const cv = document.createElement('canvas'); cv.width = doc.w; cv.height = doc.h; const cx = cv.getContext('2d'); cx.fillStyle = bgFill(); cx.fillRect(0, 0, doc.w, doc.h); cx.drawImage(img, 0, 0, doc.w, doc.h); items.push({ img: cv, w: doc.w, h: doc.h, dpi });
+  } } finally { goPage(keep); }
+  window.SMA_PRINT.openImages({ title: doc.name || 'Design', items });
+}
 $('#export').onchange = ev => {
   const fmt = ev.target.value; ev.target.value = ''; if (!fmt) return;
+  if (fmt === 'print') return printDesign().catch(e => alert('Could not prepare the print: ' + e.message));
   if (fmt === 'pdf') return exportPDF();
   if (fmt === 'deco') return window.SMA_DECOEXPORT ? SMA_DECOEXPORT.open() : undefined; // profile decoration pack (src/decoexport.js)
   if (fmt === 'ico' || fmt === 'icons') return exportIcons(fmt, cleanSVG()).catch(e => alert('Could not export: ' + e.message));

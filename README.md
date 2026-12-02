@@ -348,3 +348,9 @@ Please don't present your version as made or endorsed by the original author.
 
 The desktop app bundles FFmpeg (through the `ffmpeg-static` package) and runs it as a separate program for video export, image conversion and format reading. FFmpeg is GPL-3.0 licensed. The full list of bundled third-party software, licences and where to get the source is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and it ships inside the app.
 
+## Printing and document styles
+- **Print…** is in the Export menu of Sudo Write Stuff, Design (Sudo Make Art), Sudo Make Manga and Sudo Make TCG. One dialog: paper (A4, Letter, A3, A5, Legal, Tabloid, 4x6 and 5x7 photo), direction, margins (0 for edge to edge), **fit**, **fill**, **actual size**, several to a sheet, **repeat to fill the sheet** (stickers, labels, business cards, tickets), **poster over several sheets** with an overlap to tape, crop marks, black and white, and **mirror** for iron-on transfers. The preview is what gets printed. **Print…** opens your computer's own print dialog (desktop app); **Save PDF** works everywhere, Android included. TCG prints the sheets already set up in its print panel. Sudo Write prints with its own page settings.
+- **New document styles in Sudo Write Stuff:** Checklist tracker, Password sheet (title, username, password, URL, tags, expires, notes), Contacts, Weekly planner, Habit tracker, Budget, Inventory and Invoice. Tables can have a coloured header with striped rows (Table… menu), a column of check boxes, and **boxes you click to check off**. Pages can be set **landscape** (Page & text…).
+- The password sheet is just a table in a document. Print it and keep the paper somewhere safe, or lock your account and seal your projects (Settings, Security).
+- Printing for Sudo Make CAD (3D printers) and Sudo Make House (plans to scale, 3D printers) comes with those modes.
+

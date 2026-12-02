@@ -20,7 +20,7 @@
   <select class="dz" id="tpl" title="Templates"><option value="">Templates…</option></select>
   <button class="dz" id="open">Open</button>
   <button class="dz" id="save">Save</button>
-  <select class="dz" id="export"><option value="">Export…</option><option>png</option><option>jpg</option><option>svg</option><option value="pdf">pdf (all pages)</option><option value="ico">ico (Windows icon, 16 to 256)</option><option value="icons">icon set (zip: PNG sizes + SVG)</option><option value="deco">profile decoration (.asdeco) for Anti-Social…</option></select>
+  <select class="dz" id="export"><option value="">Export…</option><option>png</option><option>jpg</option><option>svg</option><option value="print">Print…</option><option value="pdf">pdf (all pages)</option><option value="ico">ico (Windows icon, 16 to 256)</option><option value="icons">icon set (zip: PNG sizes + SVG)</option><option value="deco">profile decoration (.asdeco) for Anti-Social…</option></select>
   <label class="dz" title="Takes camera, GPS, date and other hidden details out of photos in your exports"><input type="checkbox" data-meta> Remove metadata</label>
 </header>
 <main>
@@ -221,7 +221,7 @@
   <div id="wr-bar">
     <input id="wr-name" maxlength="120" placeholder="Untitled document" aria-label="Document name">
     <button id="wr-new">New…</button><button id="wr-open">Open…</button><button id="wr-import" title="Open a Word, LibreOffice, text, Markdown or web page file">Import…</button>
-    <select id="wr-export"><option value="">Export…</option>
+    <select id="wr-export"><option value="">Export…</option><option value="print">Print…</option>
       <option value="pdf">PDF (.pdf)</option><option value="docx">Word (.docx)</option><option value="odt">LibreOffice Writer (.odt)</option><option value="rtf">Rich Text (.rtf)</option>
       <option value="txt">Plain text (.txt)</option><option value="md">Markdown (.md)</option><option value="html">Web page (.html)</option>
     </select>
@@ -247,7 +247,7 @@
     <input id="tg-name" maxlength="120" placeholder="Untitled card deck" aria-label="Deck name">
     <button id="tg-new">New…</button><button id="tg-open">Open…</button>
     <button id="tg-undo" title="Undo (Ctrl+Z)">↶</button><button id="tg-redo" title="Redo (Ctrl+Shift+Z)">↷</button>
-    <select id="tg-export"><option value="">Export…</option>
+    <select id="tg-export"><option value="">Export…</option><option value="print">Print the sheets…</option>
       <option value="png">This card (PNG)</option><option value="jpg">This card (JPG)</option>
       <option value="allpng">Every card, one PNG each</option><option value="alljpg">Every card, one JPG each</option>
       <option value="sheetpng">Picture sheets for tabletop games (PNG)</option><option value="sheetjpg">Picture sheets for tabletop games (JPG)</option>
@@ -295,7 +295,7 @@
     <label class="px-inl">Page <select id="mg-size"></select></label>
     <label class="px-inl">Layout <select id="mg-layout"><option value="">Panel layout…</option></select></label>
     <span class="sp"></span>
-    <select id="mg-export"><option value="">Export…</option><option value="png">This page (PNG)</option><option value="png2">This page, double size (PNG)</option><option value="pdf">All pages (PDF)</option></select>
+    <select id="mg-export"><option value="">Export…</option><option value="print">Print…</option><option value="png">This page (PNG)</option><option value="png2">This page, double size (PNG)</option><option value="pdf">All pages (PDF)</option></select>
   </div>
   <div id="mg-main">
     <aside id="mg-pages"><h4>Pages</h4><div id="mg-plist"></div><div class="px-row"><button id="mg-padd" title="New page">+</button><button id="mg-pdup" title="Duplicate page">⧉</button><button id="mg-pleft" title="Move earlier">◀</button><button id="mg-pright" title="Move later">▶</button><button id="mg-pdel" title="Delete page">🗑</button></div></aside>
@@ -551,6 +551,7 @@
 <script src="src/fontmatch.js"></script>
 <script src="src/ai.js"></script>
 <script src="src/modelhub.js"></script>
+<script src="src/printer.js"></script>
 <script src="src/home.js"></script>
 <script src="src/convert.js"></script>
 <script src="src/vconvert.js"></script>
