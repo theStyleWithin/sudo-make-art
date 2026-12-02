@@ -725,3 +725,4 @@ body.chara-mode main,body.chara-mode footer,body.chara-mode #pages,body.chara-mo
 @media(max-width:820px){.ch-grid{grid-template-columns:1fr}.ch-row3{grid-template-columns:1fr}.ch-tiles{grid-template-columns:1fr}.ch-dock{display:none}}
 
 .h-aright{display:flex;gap:8px;align-items:center}#h-acrumbs{margin-top:10px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}#h-acrumbs:empty{display:none}#h-acrumbs .crumb{background:none;border:0;color:inherit;padding:2px 6px;border-radius:6px;cursor:pointer;opacity:.75}#h-acrumbs .crumb.on{opacity:1;font-weight:600}#h-acrumbs .crumb.over,.card2.over{outline:2px dashed var(--acc);outline-offset:2px}.card2 .x.r{right:44px}.card2 input.rn{width:100%;box-sizing:border-box}
+#v-limit{font-size:12px;opacity:.85;margin:0 8px;max-width:360px}
