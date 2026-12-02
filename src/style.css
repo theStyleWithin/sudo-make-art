@@ -741,3 +741,11 @@ body.house-mode main,body.house-mode footer,body.house-mode #pages,body.house-mo
 .cad-h{font-weight:700;margin-bottom:8px}.cad-h2{font-size:11px;text-transform:uppercase;opacity:.6;margin:12px 0 4px}.cad-hint{opacity:.65;font-size:12.5px;line-height:1.45}
 .cad-row{display:flex;gap:8px;align-items:center;padding:5px 6px;border-radius:7px;cursor:pointer;border:1px solid transparent}.cad-row:hover{background:#ffffff0d}.cad-row.on{background:#8b5cf633;border-color:var(--acc)}.cad-row.hole .cad-nm{font-style:italic}.cad-dot{width:12px;height:12px;border-radius:50%;flex:none}.cad-nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cad-eye{background:none;border:0;padding:0 4px;opacity:.7;cursor:pointer;color:inherit}
 .cad-n{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0;font-size:13px}.cad-n input[type=number]{width:84px}.cad-n.wide input{flex:1;min-width:0}.cad-seg{display:flex;gap:0;margin:6px 0}.cad-seg button{flex:1;border-radius:0}.cad-seg button.on{background:var(--acc);color:#fff}
+/* Sudo Make House */
+#hs-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel);position:relative}#hs-bar button.on{background:var(--acc);color:#fff}
+#hs-main{flex:1;display:flex;min-height:0}#hs-tools,#hs-props{width:200px;background:var(--panel);padding:10px;overflow:auto;display:flex;flex-direction:column;gap:4px}#hs-tools{border-right:1px solid var(--line)}#hs-props{border-left:1px solid var(--line);width:250px}
+#hs-stage{position:relative;flex:1;min-width:0;background:#1b1d25}#hs-plan,#hs-3d{position:absolute;inset:0;width:100%;height:100%;touch-action:none}#hs-plan[hidden],#hs-3d[hidden]{display:none}#hs-plan{cursor:crosshair}
+#hs-hud{position:absolute;left:12px;bottom:12px;background:#000b;padding:6px 12px;border-radius:8px;font-size:12.5px}#hs-hud[hidden]{display:none}
+#hs-foot{padding:7px 14px;border-top:1px solid var(--line);background:var(--panel);font-size:12.5px;opacity:.9}
+.hs-t{text-align:left}.hs-t.on{background:var(--acc);color:#fff}.hs-sw{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px}
+#hs-exm{position:absolute;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;margin-top:32px;right:100px}

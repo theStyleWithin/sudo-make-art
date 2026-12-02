@@ -366,8 +366,13 @@
 </section>
 <section id="cadview">
   <div id="cad-bar"></div>
-  <div id="cad-main"><aside id="cad-list"></aside><div id="cad-stage"><canvas id="cad-cv"></canvas><div id="cad-hud"></div><p id="cad-nogl" hidden>This device could not start 3D drawing (WebGL).</p></div><aside id="cad-props"></aside></div>
+  <div id="cad-main"><aside id="cad-list"></aside><div id="cad-stage"><canvas id="cad-cv"></canvas><div id="cad-hud" hidden></div><p id="cad-nogl" hidden>This device could not start 3D drawing (WebGL).</p></div><aside id="cad-props"></aside></div>
   <div id="cad-foot"></div>
+</section>
+<section id="houseview">
+  <div id="hs-bar"></div>
+  <div id="hs-main"><aside id="hs-tools"></aside><div id="hs-stage"><canvas id="hs-plan"></canvas><canvas id="hs-3d" hidden></canvas><div id="hs-hud" hidden></div></div><aside id="hs-props"></aside></div>
+  <div id="hs-foot"></div>
 </section>
 <section id="vconvertview">
   <div class="cv-main">
@@ -562,6 +567,7 @@
 <script src="src/vtrim.js"></script>
 <script src="src/mini3d.js"></script>
 <script src="src/cad.js"></script>
+<script src="src/house.js"></script>
 <script src="src/live.js"></script>
 <script src="src/profile.js"></script>
 <script src="src/steam.js"></script>
