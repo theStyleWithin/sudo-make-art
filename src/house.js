@@ -156,7 +156,7 @@ function floorPieces(r, fl) { // the room's floor as pieces, with a gap for each
   const rc = rectOf(r.pts), holes = fl > 0 ? H.items.filter(i => i.kind === 'stairs' && onFloor(i, fl - 1)).map(holeRect).filter(Boolean) : []; if (!rc || !holes.length) return [r.pts]; let pieces = [rc];
   for (const h of holes) { const next = []; for (const p of pieces) { const ix0 = Math.max(p[0], h[0]), iy0 = Math.max(p[1], h[1]), ix1 = Math.min(p[2], h[2]), iy1 = Math.min(p[3], h[3]); if (ix0 >= ix1 || iy0 >= iy1) { next.push(p); continue; } if (iy0 > p[1]) next.push([p[0], p[1], p[2], iy0]); if (iy1 < p[3]) next.push([p[0], iy1, p[2], p[3]]); if (ix0 > p[0]) next.push([p[0], iy0, ix0, iy1]); if (ix1 < p[2]) next.push([ix1, iy0, p[2], iy1]); } pieces = next; }
   return pieces.map(p => [[p[0], p[1]], [p[2], p[1]], [p[2], p[3]], [p[0], p[3]]]); }
-function prism(pts, z0, z1) { const o = [], n = pts.length, A = (i, z) => [pts[i][0], pts[i][1], z]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; T.tri(o, A(i, z0), A(j, z0), A(j, z1)); T.tri(o, A(i, z0), A(j, z1), A(i, z1)); } return T.merge([T.mesh(o), T.polygon(pts, z0, false)]); }
+function prism(pts, z0, z1) { const o = [], n = pts.length, A = (i, z) => [pts[i][0], pts[i][1], z]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; T.tri(o, A(i, z0), A(j, z0), A(j, z1)); T.tri(o, A(i, z0), A(j, z1), A(i, z1)); } return T.merge([T.mesh(o), T.polygon(pts, z0, false), T.polygon(pts, z1, true)]); } // sides, a bottom and a top, so the slab is a closed solid (3D printing needs that)
 let upto = false; // 3D view: show every floor, or only this floor and the ones below it (to see into the lower floors)
 function build3d() {
   view.objects = []; view.lines = []; const top = mode === 'walk' || !upto ? H.floors.length - 1 : H.cur, lift = z => m4.trs([0, 0, z], [0, 0, 0], [1, 1, 1]);
@@ -344,5 +344,5 @@ const photo = {
   bounds() { const xs = [], ys = []; CW().forEach(w => { xs.push(w.a[0], w.b[0]); ys.push(w.a[1], w.b[1]); }); CR().forEach(r => r.pts.forEach(p => { xs.push(p[0]); ys.push(p[1]); })); return xs.length ? { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) } : null; },
   focus(x, y, w, h) { open3dQuiet(); const cw = plan.clientWidth || 800, ch = plan.clientHeight || 500; P.z = Math.max(0.08, Math.min(6, Math.min(cw / (w * 1.15), ch / (h * 1.15)))); P.x = (cw - w * P.z) / 2 - x * P.z; P.y = (ch - h * P.z) / 2 - y * P.z; drawPlan(); },
 };
-window.SMA_house = { photo,  show, hide() {}, serialize, load, thumb, reset, getPid: () => pid, setPid: id => { pid = id; }, getName: () => H.name, setName: n => { H.name = n; }, state: () => H, open3d, examples: EXAMPLES, fitPlan, build3d, view, setTool, wallMeshes, parts, spans, blocked };
+window.SMA_house = { photo, printParts,  show, hide() {}, serialize, load, thumb, reset, getPid: () => pid, setPid: id => { pid = id; }, getName: () => H.name, setName: n => { H.name = n; }, state: () => H, open3d, examples: EXAMPLES, fitPlan, build3d, view, setTool, wallMeshes, parts, spans, blocked };
 })();
