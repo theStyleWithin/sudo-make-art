@@ -5,14 +5,14 @@
 const I = window.SMA_ACCOUNTS_INT, V = window.SMA_VAULT; if (!I) return;
 const h = I.h, KINDS = I.DECO_KINDS, CAP = I.DECO_CAP;
 const cap = s => s[0].toUpperCase() + s.slice(1);
-let ov = null;
+let ov = null, flash = '';
 
 const field = (label, input) => h('label', { class: 'set-f' }, h('span', {}, label), input);
 const pw = (kind, label) => h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', 'aria-label': label, inputmode: kind === 'pin' ? 'numeric' : 'text', maxlength: 128 });
 
 // ---------- Security ----------
 function security(body) {
-  const me = I.me(), state = V ? V.state() : 'none', msg = h('p', { class: 'set-msg', role: 'status' });
+  const me = I.me(), state = V ? V.state() : 'none', msg = h('p', { class: 'set-msg', role: 'status' }, flash); flash = '';
   const say = (t, bad) => { msg.textContent = t; msg.className = 'set-msg' + (bad ? ' bad' : ''); };
   const repaint = () => { body.replaceChildren(); security(body); };
   const run = async (btns, fn) => { btns.forEach(b => { b.disabled = true; }); try { await fn(); } catch (e) { say(e && e.message || String(e), true); btns.forEach(b => { b.disabled = false; }); return false; } return true; };
@@ -48,7 +48,7 @@ function security(body) {
   const l = me.lock, isVault = state === 'vault', act = h('div', { class: 'set-form' });
   const word = l.kind === 'pin' ? 'PIN' : 'passcode';
   const form = (title, fields, okLabel, go, danger) => { const els = fields.map(f => h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', 'aria-label': f.label, maxlength: 128, inputmode: f.pin ? 'numeric' : 'text' })), b = h('button', { type: 'button', class: danger ? 'danger' : 'pri' }, okLabel);
-    b.onclick = async () => { say(''); if (await run([b], () => go(els.map(e => e.value)))) { say(''); repaint(); } };
+    b.onclick = async () => { say(''); if (await run([b], () => go(els.map(e => e.value)))) { flash = msg.textContent; repaint(); } };
     act.replaceChildren(h('b', {}, title), ...fields.map((f, i) => field(f.label, els[i])), isVault && go.long ? h('p', { class: 'set-note' }, 'This re-writes your projects, so it can take a moment.') : null, b); setTimeout(() => els[0] && els[0].focus(), 20); };
   const btn = (t, fn, cls) => h('button', { type: 'button', class: cls || '', onclick: fn }, t);
   body.append(h('div', { class: 'set-status ' + state }, h('b', {}, isVault ? '🔒 Locked, projects encrypted (vault)' : '🔒 Locked (curtain, projects not encrypted)'),
@@ -136,14 +136,15 @@ function account(body) {
 }
 
 const TABS = [['account', 'Account', account], ['security', 'Security', security], ['decos', 'Decorations', decorations]];
-function close() { if (ov) { ov.remove(); ov = null; } }
+const onKey = ev => { if (ev.key === 'Escape' && ov) { ev.stopPropagation(); close(); } };
+function close() { document.removeEventListener('keydown', onKey, true); if (ov) { ov.remove(); ov = null; } }
 function openSettings(tab) {
   if (!I.me()) return; close();
   const body = h('div', { class: 'set-body' }), bar = h('div', { class: 'set-tabs', role: 'tablist' });
   const show = id => { [...bar.children].forEach(b => { const on = b.dataset.tab === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); body.replaceChildren(); (TABS.find(t => t[0] === id) || TABS[0])[2](body); };
   TABS.forEach(([id, label]) => bar.append(h('button', { type: 'button', role: 'tab', 'data-tab': id, onclick: () => show(id) }, label)));
   ov = h('div', { class: 'acct-modal', id: 'acct-settings-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Settings' }, h('div', { class: 'acct-wrap' }, h('div', { class: 'acct-card set-card' }, h('div', { class: 'set-head' }, h('h2', {}, 'Settings'), h('button', { type: 'button', class: 'set-x', 'aria-label': 'Close settings', onclick: close }, '✕')), bar, body)));
-  ov.addEventListener('mousedown', ev => { if (ev.target === ov) close(); }); ov.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } });
+  ov.addEventListener('mousedown', ev => { if (ev.target === ov) close(); }); document.addEventListener('keydown', onKey, true);
   document.body.append(ov); show(tab || 'account'); const f = bar.querySelector('.on'); if (f) f.focus();
 }
 window.SMA_SETTINGS = { open: openSettings, close };
