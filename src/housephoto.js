@@ -1,0 +1,140 @@
+// Sudo Make House: plans from photos (beta). Everything runs here, offline; photos never leave the computer.
+// 1) a photo of a plan or sketch, scaled with two clicks  2) a photo of a floor, straightened with four corners into a real-size room
+// 3) trace walls from a plan photo  4) pick colours from photos for floors and furniture (the 3D view uses flat colours, so this is the beta "3D from photos").
+// Original code for this project.
+(() => {
+'use strict';
+// ---------- maths (also exposed for tests) ----------
+function solveH(src, dst) { // homography mapping src[i] -> dst[i] (4 points), returns 9 numbers
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) { const [x, y] = src[i], [X, Y] = dst[i]; A.push([x, y, 1, 0, 0, 0, -x * X, -y * X]); b.push(X); A.push([0, 0, 0, x, y, 1, -x * Y, -y * Y]); b.push(Y); }
+  for (let c = 0; c < 8; c++) { let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; if (Math.abs(A[p][c]) < 1e-12) return null; [A[c], A[p]] = [A[p], A[c]]; [b[c], b[p]] = [b[p], b[c]];
+    for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; } }
+  return [...b.map((v, i) => v / A[i][i]), 1];
+}
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+// depth / width of a real rectangle seen in a photo, from its four corners (in order). Square pixels, picture centre = optical centre.
+function estimateRatio(q, w, h) {
+  const fallback = (dist(q[1], q[2]) + dist(q[0], q[3])) / (dist(q[0], q[1]) + dist(q[3], q[2]));
+  const hp = p => [p[0], p[1], 1], line = (a, b) => cross(hp(a), hp(b)), cx = w / 2, cy = h / 2;
+  const v1 = cross(line(q[0], q[1]), line(q[3], q[2])), v2 = cross(line(q[1], q[2]), line(q[0], q[3]));
+  if (Math.abs(v1[2]) < 1e-9 || Math.abs(v2[2]) < 1e-9) return fallback;
+  const a = [v1[0] / v1[2] - cx, v1[1] / v1[2] - cy], b = [v2[0] / v2[2] - cx, v2[1] / v2[2] - cy], f2 = -(a[0] * b[0] + a[1] * b[1]);
+  if (!(f2 > 1)) return fallback; const f = Math.sqrt(f2); const r = q.map(p => [p[0] - cx, p[1] - cy, f]);
+  // r0 + l2 r2 = l1 r1 + l3 r3 (a parallelogram), l0 = 1
+  const M = [[-r[1][0], r[2][0], -r[3][0]], [-r[1][1], r[2][1], -r[3][1]], [-r[1][2], r[2][2], -r[3][2]]], rhs = [-r[0][0], -r[0][1], -r[0][2]];
+  const det = m => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]), D = det(M);
+  if (Math.abs(D) < 1e-12) return fallback;
+  const sol = [0, 1, 2].map(k => det(M.map((row, i) => row.map((v, j) => j === k ? rhs[i] : v))) / D); if (sol.some(v => !(v > 0))) return fallback;
+  const P = [r[0], r[1].map(v => v * sol[0]), r[2].map(v => v * sol[1]), r[3].map(v => v * sol[2])], d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const ratio = d3(P[3], P[0]) / d3(P[1], P[0]); return Number.isFinite(ratio) && ratio > 0.05 && ratio < 20 ? ratio : fallback;
+}
+function rectify(srcCanvas, q, W, Hh) { // top-down view of the quad q as a W x Hh canvas
+  const hm = solveH([[0, 0], [W, 0], [W, Hh], [0, Hh]], q); if (!hm) return null;
+  const sw = srcCanvas.width, sh = srcCanvas.height, sd = srcCanvas.getContext('2d').getImageData(0, 0, sw, sh).data, out = document.createElement('canvas'); out.width = W; out.height = Hh;
+  const oc = out.getContext('2d'), od = oc.createImageData(W, Hh), o = od.data;
+  for (let v = 0; v < Hh; v++) for (let u = 0; u < W; u++) {
+    const z = hm[6] * (u + 0.5) + hm[7] * (v + 0.5) + 1, x = (hm[0] * (u + 0.5) + hm[1] * (v + 0.5) + hm[2]) / z - 0.5, y = (hm[3] * (u + 0.5) + hm[4] * (v + 0.5) + hm[5]) / z - 0.5, k = (v * W + u) * 4;
+    if (x < 0 || y < 0 || x > sw - 1 || y > sh - 1) { o[k + 3] = 0; continue; }
+    const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(sw - 1, x0 + 1), y1 = Math.min(sh - 1, y0 + 1), fx = x - x0, fy = y - y0;
+    for (let c = 0; c < 3; c++) o[k + c] = (sd[(y0 * sw + x0) * 4 + c] * (1 - fx) + sd[(y0 * sw + x1) * 4 + c] * fx) * (1 - fy) + (sd[(y1 * sw + x0) * 4 + c] * (1 - fx) + sd[(y1 * sw + x1) * 4 + c] * fx) * fy; o[k + 3] = 255;
+  }
+  oc.putImageData(od, 0, 0); return out;
+}
+const hex2 = v => Math.round(v).toString(16).padStart(2, '0');
+function avgColor(cv) { const c = cv.getContext('2d'), w = cv.width, h = cv.height, d = c.getImageData(Math.floor(w * 0.1), Math.floor(h * 0.1), Math.max(1, Math.floor(w * 0.8)), Math.max(1, Math.floor(h * 0.8))).data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } return n ? '#' + hex2(r / n) + hex2(g / n) + hex2(b / n) : '#c9a97a'; }
+// walls from a picture of a plan: dark horizontal and vertical bands (Otsu threshold). Returns segments in picture pixels.
+function traceWalls(cv, invert) {
+  const w = cv.width, h = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, h).data, g = new Uint8Array(w * h), hist = new Array(256).fill(0);
+  for (let i = 0; i < w * h; i++) { const v = Math.round(0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]); g[i] = v; hist[v]++; }
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i]; let wB = 0, sB = 0, best = 0, T = 128; for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = w * h - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; T = t; } }
+  const dark = (x, y) => (g[y * w + x] <= T) !== !!invert, minLen = Math.round(Math.min(w, h) * 0.07), maxThick = Math.round(Math.min(w, h) * 0.06) + 2;
+  const bands = (get, A, B) => { // lines along A (outer) with runs along B (inner)
+    let open = [], done = [];
+    for (let a = 0; a < A; a++) { const runs = []; let s = -1; for (let b = 0; b <= B; b++) { const on = b < B && get(a, b); if (on && s < 0) s = b; else if (!on && s >= 0) { if (b - s >= minLen) runs.push([s, b - 1]); s = -1; } }
+      const next = []; for (const r of runs) { const m = open.find(o => !o.used && o.last === a - 1 && Math.abs(o.s - r[0]) <= maxThick && Math.abs(o.e - r[1]) <= maxThick); if (m) { m.used = true; m.last = a; m.s = Math.min(m.s, r[0]); m.e = Math.max(m.e, r[1]); m.rows++; next.push(m); } else next.push({ first: a, last: a, s: r[0], e: r[1], rows: 1 }); }
+      for (const o of open) if (!o.used) done.push(o); open = next; open.forEach(o => { o.used = false; }); }
+    done.push(...open); return done.filter(o => o.rows <= maxThick).map(o => ({ along: (o.first + o.last) / 2, s: o.s, e: o.e, t: o.rows }));
+  };
+  const hs = bands((a, b) => dark(b, a), h, w).map(o => ({ a: [o.s, o.along], b: [o.e, o.along], t: o.t, hz: true })), vs = bands((a, b) => dark(a, b), w, h).map(o => ({ a: [o.along, o.s], b: [o.along, o.e], t: o.t, hz: false }));
+  const tol = Math.min(w, h) * 0.04; // meet at corners
+  for (const s of hs) for (const e of [0, 1]) { const p = e ? s.b : s.a; const v = vs.find(v => Math.abs(v.a[0] - p[0]) <= tol && p[1] >= v.a[1] - tol && p[1] <= v.b[1] + tol); if (v) { p[0] = v.a[0]; if (Math.abs(v.a[1] - p[1]) <= tol) v.a[1] = Math.min(v.a[1], p[1]); if (Math.abs(v.b[1] - p[1]) <= tol) v.b[1] = Math.max(v.b[1], p[1]); } }
+  for (const v of vs) for (const e of [0, 1]) { const p = e ? v.b : v.a; const s = hs.find(s => Math.abs(s.a[1] - p[1]) <= tol && p[0] >= s.a[0] - tol && p[0] <= s.b[0] + tol); if (s) p[1] = s.a[1]; }
+  return [...hs, ...vs].filter(s => dist(s.a, s.b) >= minLen).slice(0, 300);
+}
+window.SMA_housephoto = { solveH, estimateRatio, rectify, avgColor, traceWalls, open: () => openDlg() };
+
+// ---------- the dialog ----------
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); } e.append(...kids); return e; };
+function openDlg() {
+  const hs = window.SMA_house, A = hs.photo, H = A.state(), ft = H.unit === 'ft', U = ft ? 30.48 : 100, uname = ft ? 'feet' : 'metres';
+  const old = document.getElementById('hp-dlg'); if (old) old.remove();
+  let mode = 'plan', src = null, pts = [], pick = null, traced = null, dragI = -1, scale = 1;
+  const cv = el('canvas', { id: 'hp-cv', width: 760, height: 460 }), cx = cv.getContext('2d'), msg = el('p', { class: 'hp-msg' }), body = el('div', { class: 'hp-side' });
+  const close = () => dlg.remove(), say = t => { msg.textContent = t; };
+  const num = (label, val, ph) => { const i = el('input', { type: 'number', step: 'any', min: 0, value: val ?? '', placeholder: ph || '' }); i.onkeydown = e => e.stopPropagation(); return [el('label', {}, label, i), i]; };
+  const file = el('input', { type: 'file', accept: 'image/*' });
+  const need = () => mode === 'plan' ? 2 : 4;
+  function draw() {
+    cx.fillStyle = '#111'; cx.fillRect(0, 0, cv.width, cv.height); if (!src) { cx.fillStyle = '#8d93a8'; cx.font = '15px system-ui'; cx.textAlign = 'center'; cx.fillText('Choose a photo to begin', cv.width / 2, cv.height / 2); return; }
+    cx.drawImage(src, 0, 0, cv.width, cv.height);
+    if (mode === 'plan' && traced) { cx.strokeStyle = '#ff5ea8'; for (const s of traced) { cx.lineWidth = Math.max(2, s.t * scale); cx.beginPath(); cx.moveTo(s.a[0] * scale, s.a[1] * scale); cx.lineTo(s.b[0] * scale, s.b[1] * scale); cx.stroke(); } }
+    cx.strokeStyle = '#ffd24a'; cx.fillStyle = '#ffd24a'; cx.lineWidth = 2; cx.font = '13px system-ui'; cx.textAlign = 'left';
+    if (pts.length > 1) { cx.beginPath(); pts.forEach((p, i) => cx[i ? 'lineTo' : 'moveTo'](p[0] * scale, p[1] * scale)); if (mode === 'floor' && pts.length === 4) cx.closePath(); cx.stroke(); }
+    pts.forEach((p, i) => { cx.beginPath(); cx.arc(p[0] * scale, p[1] * scale, 6, 0, 7); cx.fill(); cx.fillStyle = '#000'; cx.fillText(i + 1, p[0] * scale - 3, p[1] * scale + 4); cx.fillStyle = '#ffd24a'; });
+    if (pick) { cx.strokeStyle = '#fff'; cx.lineWidth = 2; cx.strokeRect(pick.x * scale - 6, pick.y * scale - 6, 12, 12); }
+  }
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width / scale, (e.clientY - r.top) * cv.height / r.height / scale]; };
+  cv.onpointerdown = e => {
+    if (!src) return; const [x, y] = pos(e);
+    if (mode === 'color') { const c = src.getContext('2d'), px = c.getImageData(Math.max(0, Math.min(src.width - 1, Math.round(x))), Math.max(0, Math.min(src.height - 1, Math.round(y))), 1, 1).data; pick = { x, y, hex: '#' + hex2(px[0]) + hex2(px[1]) + hex2(px[2]) }; sw.style.background = pick.hex; sw.textContent = pick.hex; draw(); return; }
+    dragI = pts.findIndex(p => dist(p, [x, y]) * scale < 11); if (dragI >= 0) { cv.setPointerCapture(e.pointerId); return; }
+    if (pts.length < need()) { pts.push([x, y]); traced = null; draw(); step(); }
+  };
+  cv.onpointermove = e => { if (dragI < 0) return; const [x, y] = pos(e); pts[dragI] = [Math.max(0, Math.min(src.width, x)), Math.max(0, Math.min(src.height, y))]; draw(); };
+  cv.onpointerup = () => { dragI = -1; };
+  function step() {
+    if (!src) return say('Choose a photo first.');
+    if (mode === 'color') return say('Click a spot in the photo that has the colour you want, pick what to colour, then Apply. The 3D view uses flat colours (no textures yet).');
+    const n = pts.length; say(mode === 'plan' ? (n < 2 ? `Click two points you know the real distance between (${n + 1} of 2), for example the ends of a wall.` : 'Type the real distance below, then Place on the plan.') : (n < 4 ? `Click the corners of the floor in order, going around it (${n + 1} of 4). You can drag a point to fix it.` : 'Type the real width (corner 1 to 2). Leave the depth empty and it is worked out from the photo, or type both if you measured.'));
+  }
+  function load(f) {
+    const url = URL.createObjectURL(f), img = new Image(); img.onload = () => { URL.revokeObjectURL(url); const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight)); src = el('canvas'); src.width = Math.max(1, Math.round(img.naturalWidth * k)); src.height = Math.max(1, Math.round(img.naturalHeight * k)); src.getContext('2d').drawImage(img, 0, 0, src.width, src.height);
+      scale = Math.min(760 / src.width, 460 / src.height); cv.width = Math.round(src.width * scale); cv.height = Math.round(src.height * scale); pts = []; traced = null; pick = null; draw(); step(); };
+    img.onerror = () => { URL.revokeObjectURL(url); say('That file could not be read as a picture.'); }; img.src = url;
+  }
+  file.onchange = () => { if (file.files[0]) load(file.files[0]); };
+  const jpeg = (c, max) => { const k = Math.min(1, max / Math.max(c.width, c.height)), o = document.createElement('canvas'); o.width = Math.round(c.width * k); o.height = Math.round(c.height * k); const x = o.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height); x.drawImage(c, 0, 0, o.width, o.height); return o.toDataURL('image/jpeg', 0.82); };
+  const bnd = A.bounds(), defX = bnd ? Math.round(bnd.x1 + 100) : 0, defY = bnd ? Math.round(bnd.y0) : 0;
+  const sw = el('span', { class: 'hp-sw' }, 'no colour yet');
+  // panels per mode
+  function panel() {
+    pts = []; traced = null; draw(); step(); body.replaceChildren();
+    if (mode === 'plan') {
+      const [l1, dI] = num(`Real distance between the two points (${uname})`, '', 'e.g. 4'), inv = el('input', { type: 'checkbox' });
+      const place = (walls) => { const d = parseFloat(dI.value) * U; if (pts.length < 2 || !(d > 0)) return say('Click two points and type the real distance first.'); const cmpx = d / dist(pts[0], pts[1]); return cmpx; };
+      body.append(l1, el('button', { type: 'button', onclick: () => { const k = place(); if (!k) return; try { A.addUnder(jpeg(src, 1600), defX, defY, src.width * k, src.height * k, 0.7); A.focus(defX, defY, src.width * k, src.height * k); say('Placed under the plan at real size. Now trace over it, or use Trace walls.'); } catch (e) { say(e.message); } } }, 'Place on the plan'),
+        el('label', { class: 'hp-chk' }, inv, ' Walls are light on a dark picture'),
+        el('button', { type: 'button', onclick: () => { const k = place(); if (!k) return; traced = traceWalls(src, inv.checked); draw(); say(traced.length ? `Found ${traced.length} wall pieces (pink). Add them if they look right; text and furniture can be picked up too, so check the plan after.` : 'No walls found. Try the checkbox, or a clearer, darker drawing.'); } }, 'Find walls (preview)'),
+        el('button', { type: 'button', onclick: () => { if (!traced || !traced.length) return say('Press Find walls first.'); const k = place(); if (!k) return; const sn = v => Math.round(v * k / 5) * 5; A.addWalls(traced.map(s => ({ a: [defX + sn(s.a[0]), defY + sn(s.a[1])], b: [defX + sn(s.b[0]), defY + sn(s.b[1])], t: Math.max(8, Math.min(40, Math.round(s.t * k / 5) * 5)) }))); A.focus(defX, defY, src.width * k, src.height * k); say('Walls added. You can move, resize or delete them like any other wall.'); } }, 'Add the walls'));
+    } else if (mode === 'floor') {
+      const [l1, wI] = num(`Real width, corner 1 to 2 (${uname})`, '', 'e.g. 4'), [l2, dI] = num(`Real depth, corner 2 to 3 (${uname}), or leave empty`, '', 'auto'), [l3, xI] = num('Put it at x (cm)', defX), [l4, yI] = num('and y (cm)', defY), name = el('input', { type: 'text', value: 'Room from photo', maxlength: 30 }), mk = el('input', { type: 'checkbox', checked: true }); name.onkeydown = e => e.stopPropagation();
+      body.append(l1, l2, el('button', { type: 'button', onclick: () => { if (pts.length < 4) return say('Click all four corners first.'); const r = estimateRatio(pts, src.width, src.height), w = parseFloat(wI.value); dI.value = w > 0 ? Math.round(w * r * 100) / 100 : ''; say(`From the photo the room is about ${Math.round(r * 100) / 100} times as deep as it is wide. Check it against a tape measure if you can.`); } }, 'Work out depth from the photo'), l3, l4, el('label', {}, 'Name', name), el('label', { class: 'hp-chk' }, mk, ' Also make the room (walls and floor colour)'),
+        el('button', { type: 'button', onclick: () => { const w = parseFloat(wI.value) * U; if (pts.length < 4 || !(w > 0)) return say('Click four corners and type the real width first.'); let d = parseFloat(dI.value) * U; if (!(d > 0)) d = w * estimateRatio(pts, src.width, src.height); const m = 1400 / Math.max(w, d), out = rectify(src, pts, Math.max(8, Math.round(w * m)), Math.max(8, Math.round(d * m))); if (!out) return say('Those corners do not make a rectangle. Drag them and try again.');
+          const x = (parseFloat(xI.value) || 0), y = (parseFloat(yI.value) || 0); try { A.addUnder(jpeg(out, 1400), x, y, w, d, 0.85); if (mk.checked) A.addRoom(name.value || 'Room', x, y, w, d, avgColor(out)); A.focus(x, y, w, d); say(`Placed a ${Math.round(w) / 100} × ${Math.round(d) / 100} m floor${mk.checked ? ' with walls' : ''}. Add doors, windows and furniture from the list.`); } catch (e) { say(e.message); } } }, 'Straighten and place'));
+    } else {
+      const sel = el('select', {}, ...A.targets().map((t, i) => el('option', { value: i }, t.label)));
+      body.append(el('span', {}, 'Colour from the photo: ', sw), el('label', {}, 'Colour this', sel), el('button', { type: 'button', onclick: () => { const t = A.targets()[+sel.value]; if (!pick || !t) return say(t ? 'Click a spot in the photo first.' : 'Draw a room or add furniture first.'); A.setColor(t.l, t.id, pick.hex); say('Colour applied. Open 3D view to see it.'); } }, 'Apply'));
+    }
+  }
+  const tab = (id, label, tip) => el('button', { type: 'button', class: 'hp-tab', title: tip, onclick: () => { mode = id; [...tabs.children].forEach(b => b.classList.toggle('on', b === tabs.querySelector('[data-m=' + id + ']'))); panel(); } }, label);
+  const tabs = el('div', { class: 'hp-tabs' }, ...[['plan', 'Photo of a plan', 'A photo or scan of a floor plan or sketch: two clicks set the scale'], ['floor', 'Photo of a floor', 'A photo of a room floor: four corners become a real-size room'], ['color', 'Colours (3D beta)', 'Take floor and furniture colours from your photos']].map(([id, l, t]) => { const b = tab(id, l, t); b.dataset.m = id; if (id === mode) b.classList.add('on'); return b; }));
+  const list = el('div', { class: 'hp-list' }); const unders = () => { list.replaceChildren(...H.unders.filter(u => u.fl === H.cur).map(u => { const r = el('input', { type: 'range', min: 5, max: 100, value: Math.round(u.a * 100) }); r.oninput = () => A.setAlpha(u.id, r.value / 100); return el('div', {}, 'Photo on this floor ', r, el('button', { type: 'button', onclick: () => { A.removeUnder(u.id); unders(); } }, 'Remove')); })); };
+  const dlg = el('div', { id: 'hp-dlg', role: 'dialog', 'aria-label': 'Plan from photos' }, el('div', { class: 'hp-box' },
+    el('div', { class: 'hp-head' }, el('b', {}, 'Plan from photos'), el('span', { class: 'hp-beta' }, 'beta'), el('span', { class: 'sp' }), el('button', { type: 'button', onclick: close, 'aria-label': 'Close' }, '✕')),
+    el('p', { class: 'hp-note' }, 'Works on this computer only. You mark the corners and give one real measurement; the photo is straightened to real size under your plan. Fully automatic reconstruction of rooms and furniture from many photos is not built yet, and the 3D view uses flat colours, not photo textures.'),
+    file, tabs, el('div', { class: 'hp-main' }, cv, body), msg, list));
+  document.body.append(dlg); dlg.addEventListener('keydown', e => { if (e.key === 'Escape') close(); }); document.addEventListener('sma-edit', unders); unders(); panel();
+}
+})();
