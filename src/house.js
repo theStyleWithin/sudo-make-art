@@ -213,7 +213,7 @@ function setTool(t, item) { tool = t; if (item) toolItem = item; drawing = null;
 function buildBar() {
   bar.replaceChildren(btn('Plan', () => open3d('plan'), 'Draw the floor plan', mode === 'plan'), btn('3D view', () => open3d('3d'), 'See the house in 3D: drag to turn, wheel to zoom', mode === '3d'), btn('Walk through', () => open3d('walk'), 'Walk inside: W A S D to move, drag to look, Shift to run, Esc to leave', mode === 'walk'), el('span', { class: 'cad-sep' }),
     btn('↶', undo, 'Undo (Ctrl+Z)'), btn('↷', redo, 'Redo'), el('span', { class: 'cad-sep' }), ...H.floors.map((f, i) => { const b = btn(f.name, () => { H.cur = i; sel = null; if (mode === 'walk') return; refresh(); buildBar(); }, 'Show this floor (double-click to rename)', i === H.cur); b.ondblclick = () => { const n = prompt('Name this floor', f.name); if (n && n.trim()) { pushUndo(); f.name = n.trim().slice(0, 24); buildBar(); edited(); } }; return b; }), btn('＋ Floor', () => addFloor(false), 'Add a new empty floor on top'), btn('＋ Floor like this', () => addFloor(true), 'Add a floor on top with the same walls, rooms, doors and windows (no furniture)'), el('span', { class: 'cad-sep' }), mode === 'plan' ? null : btn(upto ? 'Floors: this & below' : 'Floors: all', () => { upto = !upto; build3d(); view.draw(); buildBar(); }, 'Show every floor, or cut the house off above the floor you picked'), btn(low ? 'Walls: low' : 'Walls: full', () => { low = !low; if (mode !== 'plan') { build3d(); view.draw(); } buildBar(); }, 'Show walls full height or cut low, so you can see inside'), btn('Units: ' + (H.unit === 'm' ? 'metres' : 'feet'), () => { H.unit = H.unit === 'm' ? 'ft' : 'm'; refresh(); edited(); buildBar(); }, 'Show lengths in metres or feet'),
-    el('span', { class: 'sp' }), btn('Examples ▾', ev => exampleMenu(ev), 'Start from a ready-made plan'), btn('Save picture', savePicture, 'Save the plan or the 3D view as a PNG'));
+    el('span', { class: 'sp' }), btn('Examples ▾', ev => exampleMenu(ev), 'Start from a ready-made plan'), btn('Save picture', savePicture, 'Save the plan or the 3D view as a PNG'), btn('3D print (beta)', print3d, 'Make a scale model for a 3D printer: check it, cut it to fit, save STL'));
 }
 function addFloor(copy) {
   pushUndo(); const n = H.floors.length, src = H.cur; H.floors.push({ name: n === 1 && H.floors[0].name === 'Ground floor' ? 'First floor' : 'Floor ' + (n + 1) }); H.cur = n; sel = null;
@@ -264,6 +264,24 @@ const EXAMPLES = {
     item('table', 700, 120, 0); [[-50, -75], [50, -75], [-50, 75], [50, 75]].forEach(([dx, dy]) => item('chair', 700 + dx, 120 + dy, dy < 0 ? 0 : 180)); item('fridge', 860, 40, 270); item('counter', 860, 140, 270); item('stove', 860, 200, 270); item('sink', 860, 280, 270);
     item('bed', 120, 550, 0); item('wardrobe', 40, 690, 90); item('bedSingle', 440, 580, 0); item('desk', 600, 450, 0); item('shelf', 340, 700, 180); item('bath', 790, 480, 0); item('toilet', 700, 700, 180); item('vanity', 830, 690, 180); item('washer', 680, 440, 0); } ],
 };
+// ---------- 3D printing (beta): walls with their door and window openings, a floor slab under every room, optional furniture. Centimetres, z up ----------
+function printParts(o) {
+  const lift = z => m4.trs([0, 0, z], [0, 0, 0], [1, 1, 1]), all = H.floors.map((_, i) => i), list = o.floor === 'all' || o.floor === 'each' ? all : [Math.max(0, Math.min(H.floors.length - 1, +o.floor || 0))], out = []; let thinnest = Infinity;
+  for (const fl of list) {
+    const z0 = elev(fl), pieces = [];
+    for (const w of H.walls.filter(w => onFloor(w, fl))) { const r = wallMeshes(w); if (r.wall) { pieces.push(T.transform(r.wall, lift(z0))); thinnest = Math.min(thinnest, w.t); } }
+    for (const r of H.rooms.filter(r => onFloor(r, fl))) for (const piece of floorPieces(r, fl)) pieces.push(prism(piece, z0 - SLAB, z0));
+    if (o.furniture) for (const it of H.items.filter(i => onFloor(i, fl))) { const model = m4.trs([it.x, it.y, z0], [0, 0, it.rot], [1, 1, 1]); for (const p of parts(it)) pieces.push(T.transform(p.m, model)); }
+    if (pieces.length) out.push({ name: o.floor === 'all' && list.length > 1 ? H.name : H.floors[fl].name, mesh: T.merge(pieces) });
+  }
+  if (!out.length) throw new Error('There is nothing to print yet: draw some walls and rooms first.');
+  if (o.floor === 'all' && out.length > 1) return { parts: [{ name: H.name || 'house', mesh: T.merge(out.map(p => p.mesh)) }], thinnest: isFinite(thinnest) ? thinnest : 0 };
+  return { parts: out, thinnest: isFinite(thinnest) ? thinnest : 0 };
+}
+function print3d() {
+  const floors = [['all', 'The whole house in one piece'], ['each', 'Each floor as its own piece (stack them)'], ...H.floors.map((f, i) => [String(i), 'Only: ' + f.name])];
+  window.SMA_PRINT3D.open({ title: H.name || 'house', kind: 'house', unitMm: 10, bed: [220, 220, 250], build: ex => printParts(ex), extras: [{ key: 'floor', label: 'What to print', value: 'all', options: floors }, { key: 'furniture', label: 'Include the furniture', value: false }] });
+}
 // ---------- pictures and saving ----------
 async function savePicture() { try { let url; if (mode === 'plan') { const c = document.createElement('canvas'); c.width = plan.width; c.height = plan.height; c.getContext('2d').drawImage(plan, 0, 0); url = c.toDataURL('image/png'); } else { view.draw(); url = cv3.toDataURL('image/png'); } const blob = await (await fetch(url)).blob(); await window.SMA.download((H.name || 'house') + (mode === 'plan' ? ' plan' : ' 3d') + '.png', blob); hud('Saved the picture.'); } catch (e) { hud(String(e.message || e)); } }
 let hudT = 0; function hud(t) { const e = $('#hs-hud'); e.textContent = t; e.hidden = false; clearTimeout(hudT); hudT = setTimeout(() => { e.hidden = mode !== 'walk'; if (mode === 'walk') e.textContent = 'W A S D to move · drag to look · Shift to run · Esc to leave'; }, 3000); }
