@@ -45,6 +45,7 @@ contextBridge.exposeInMainWorld('sma', {
     onFinished: cb => on('convert:finished', cb),
   },
   pinpoint: { start: opts => ipcRenderer.invoke('pinpoint:start', opts), save: (dataUrl, prefix) => ipcRenderer.invoke('pinpoint:save', dataUrl, prefix) },
+  textgrab: { grab: () => ipcRenderer.invoke('textgrab:grab'), list: () => ipcRenderer.invoke('textgrab:list'), update: (id, text) => ipcRenderer.invoke('textgrab:update', id, text), remove: id => ipcRenderer.invoke('textgrab:remove', id), clear: () => ipcRenderer.invoke('textgrab:clear'), onAdded: fn => ipcRenderer.on('textgrab:added', (e, entry) => fn(entry)) },
   ocr: { read: dataUrl => ipcRenderer.invoke('ocr:read', dataUrl), copy: text => ipcRenderer.invoke('ocr:copy', text) },
   deskaudio: { list: () => ipcRenderer.invoke('deskaudio:list'), start: (id, src) => ipcRenderer.invoke('deskaudio:start', id, src), stop: id => ipcRenderer.invoke('deskaudio:stop', id), onData: fn => { const h = (e, id, buf) => fn(id, buf); ipcRenderer.on('deskaudio:data', h); return () => ipcRenderer.removeListener('deskaudio:data', h); }, onEnded: fn => { const h = (e, id, code, err) => fn(id, code, err); ipcRenderer.on('deskaudio:ended', h); return () => ipcRenderer.removeListener('deskaudio:ended', h); } },
   profile: {

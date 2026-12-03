@@ -13,7 +13,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function start(sender, opts) {
   const textMode = !!(opts && opts.mode === 'text'); // Text Grab: hand back the picked region, save nothing
   if (active) throw new Error('A screenshot is already open. Press Esc in it first.');
-  const parent = BrowserWindow.fromWebContents(sender), disp = parent ? screen.getDisplayMatching(parent.getBounds()) : screen.getPrimaryDisplay();
+  // started from the tray or a shortcut there may be no page to ask from: then the window given in opts (if any) is hidden, and the screen under the pointer is used
+  const parent = sender ? BrowserWindow.fromWebContents(sender) : (opts && opts.parent) || null, disp = parent && !parent.isDestroyed() ? screen.getDisplayMatching(parent.getBounds()) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   active = true; const wasVisible = !!(parent && parent.isVisible());
   try {
     if (parent && wasVisible) { parent.hide(); await wait(450); } // out of the way, so the picture shows what is behind the app
@@ -68,4 +69,4 @@ function register() {
   ipcMain.handle('pinpoint:start', (e, opts) => start(e.sender, opts));
   ipcMain.handle('pinpoint:save', (e, dataUrl, prefix) => { const m = /^data:image\/png;base64,(.+)$/.exec(String(dataUrl || '')); if (!m || m[1].length > 80e6) throw new Error('No picture to save.'); return { path: writePng(Buffer.from(m[1], 'base64'), /^[A-Za-z]{2,12}$/.test(prefix) ? prefix : 'Picture') }; });
 }
-module.exports = { register, desktopShot, writePng };
+module.exports = { register, start, desktopShot, writePng };
