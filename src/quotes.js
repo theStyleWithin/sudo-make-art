@@ -7,6 +7,7 @@ const MINE = [
   ['This is the world we live in, and the world we didn’t ask for.', 'coined by the author of Sudo Make Art'],
   ['Just because you look the part, dress the part, can do the part, act the part, does not mean you “mentally” are the part.', 'coined by the author of Sudo Make Art'],
   ['Some people are babies in adult bodies wearing black business suits.', 'coined by the author of Sudo Make Art'],
+  ['Price of existing, ain’t it? You’re born into this world and become a profit margin for it.', 'coined by the author of Sudo Make Art'],
 ];
 const OTHERS = [
   ['You know what people really love to see? Watching a hero fail, die trying.', 'Green Goblin', 'edgy'],
