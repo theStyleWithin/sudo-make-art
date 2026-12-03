@@ -846,3 +846,4 @@ body.house-mode main,body.house-mode footer,body.house-mode #pages,body.house-mo
 #hs-foot{padding:7px 14px;border-top:1px solid var(--line);background:var(--panel);font-size:12.5px;opacity:.9}
 .hs-t{text-align:left}.hs-t.on{background:var(--acc);color:#fff}.hs-sw{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px}
 #hs-exm{position:absolute;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;margin-top:32px;right:100px}
+#hs-bar button.on{background:var(--acc);color:#fff}
