@@ -84,6 +84,12 @@ jobs:
         run: echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with: { path: artifacts }
+      - name: Packaging handoff (Flatpak, AUR)
+        run: |
+          mkdir -p artifacts/packaging
+          zip -qr "artifacts/packaging/Sudo-Make-Art-${{ steps.ver.outputs.v }}-packaging-handoff.zip" packaging
+          cp packaging/aur/PKGBUILD artifacts/packaging/PKGBUILD
+          cp packaging/flatpak/io.github.thestylewithin.SudoMakeArt.yml artifacts/packaging/
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.v }}
