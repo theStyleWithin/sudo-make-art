@@ -467,16 +467,17 @@ async function restoreDialog() {
 // ---------- right-hand tool column ----------
 function toggleStudio() { st.studio = !st.studio; if (st.studio) progId = scene().id; else switchProgram(scene().id); save(); render(); }
 // the Design tools on a see-through page over the live picture (src/vdraw.js); the result becomes a picture on top of the scene
+let holdRt = false;
 function drawOnStream() {
-  if (!window.SMA_vdraw) return; const cur = colo().sel && item(colo().sel), ed = cur && cur.design ? cur : null, W = canvas.width, H = canvas.height, tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H;
+  if (!window.SMA_vdraw) return; holdRt = true; const cur = colo().sel && item(colo().sel), ed = cur && cur.design ? cur : null, W = canvas.width, H = canvas.height, tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H;
   const sc = progScene(); paint(tmp.getContext('2d'), { ...sc, items: sc.items.filter(it => it !== ed) });
   // while streaming or recording, the drawing shows on the stream as it is drawn (the stream is never paused or interrupted by the drawing screen)
   let tmpIt = null, old = null, n = scene().items.filter(i => i.design).length + 1;
-  const live = status.live ? {
+  const live = {
     update: async (blob, json) => { const im = new Image(), u = URL.createObjectURL(blob); im.src = u; await im.decode();
       if (!tmpIt) { if (ed) { tmpIt = ed; old = rt.get(ed.id); } else { tmpIt = { id: uid(), visible: true, x: 0, y: 0, w: W, h: H, kind: 'image', name: 'Drawing ' + n, src: null }; scene().items.push(tmpIt); colo().sel = tmpIt.id; list(); } }
       rt.set(tmpIt.id, { el: im, stream: null, err: '' }); },
-    revert: () => { if (!tmpIt) return; if (ed) { if (old) rt.set(ed.id, old); } else { scene().items = scene().items.filter(i => i !== tmpIt); rt.delete(tmpIt.id); colo().sel = null; list(); save(); } tmpIt = null; } } : undefined;
+    revert: () => { if (!tmpIt) return; if (ed) { if (old) rt.set(ed.id, old); } else { scene().items = scene().items.filter(i => i !== tmpIt); rt.delete(tmpIt.id); colo().sel = null; list(); save(); } tmpIt = null; } };
   window.SMA_vdraw.open({ w: W, h: H, frame: tmp, design: ed && ed.design, back: 'live', live, doneLabel: 'Put it on the stream', hint: ed ? 'Editing this drawing. The picture behind is only a guide.' : 'Draw over the live picture. It goes on top of the scene, and you can hide or edit it from the sources list.',
     onDone: async (blob, json) => {
       const target = ed || tmpIt, name = target ? target.name : 'Drawing ' + n, file = new File([blob], name + '.png', { type: 'image/png' }); await window.SMA.addFiles([file]);
@@ -490,8 +491,7 @@ function sidebar() {
   const btn = (icon, title, on, fn, badge) => { const b = el('button', { innerHTML: ICON[icon], title, className: 'hc-tool' + (on ? ' on' : '') }); b.setAttribute('aria-label', title); if (badge) b.append(el('i', { className: 'hc-badge2', textContent: String(badge) })); b.onclick = fn; bar.append(b); return b; };
   btn('studio', 'Studio mode: set up the next scene before it goes out', st.studio, toggleStudio);
   btn('music', 'Music: play files from Sources into the mix', music.el && !music.el.paused, () => musicDialog());
-  btn('brush', 'Draw on the picture with all the Design tools (pens, shapes, text, styles, tables...) and put it on the stream', false, drawOnStream);
-  btn('pen', 'Quick pen: scribble straight on the picture (Esc stops, right-click clears)', pen.on, () => { pen.on = !pen.on; if (pen.on) colo().sel = null; sidebar(); list(); if (pen.on) flash('Drawing is on. Drag on the picture. Esc stops; right-click clears.'); });
+  btn('pen', 'Draw on the picture with all the Design tools (pens, shapes, text, styles, tables...). It shows on the stream as you draw', false, drawOnStream);
   if (window.sma.pinpoint) btn('camera', 'Sudo Take Screenshot: freeze the screen and point at a picture', false, pinpointShot);
   bar.append(el('span', { className: 'hc-sp' })); btn('gear', 'Settings', false, () => settingsDialog('General')); bar.append(el('span', { className: 'hc-grow' }));
   btn('bell', 'Notifications', false, notifDialog, unread);
@@ -570,6 +570,7 @@ api.onStatus(s => {
 document.addEventListener('keydown', ev => { if (!document.body.classList.contains('live-mode')) return; if (ev.key === 'Escape' && pen.on) { pen.on = false; sidebar(); } });
 document.addEventListener('sma-mode', ev => {
   if (ev.detail === 'live') { render(); loop(); dailyBackup(); }
+  else if (holdRt) holdRt = false; // the drawing screen opened from Live: keep the screen and camera so coming back does not ask again
   else if (!status.live) { clearInterval(timer); [...rt.keys()].forEach(dropRuntime); } // leaving without streaming: let go of the screen and camera
 });
 async function dailyBackup() { try { const last = +localStorage.getItem('sma-live-backup') || 0; if (Date.now() - last > 864e5) { await api.backup(JSON.stringify(st, (k, v) => (k[0] === '_' ? undefined : v))); localStorage.setItem('sma-live-backup', String(Date.now())); } } catch (e) {} }
