@@ -80,6 +80,7 @@ function fillFonts() {
   const sel = $('#ts-font'), keep = sel.value; sel.textContent = ''; sel.add(new Option("Each look's own font", ''));
   const f = window.SMA_FONTS ? window.SMA_FONTS.families() : { mine: [], system: [] };
   if (f.mine.length) { const g = document.createElement('optgroup'); g.label = 'My fonts'; f.mine.forEach(n => g.append(new Option(n, '"' + n + '"'))); sel.append(g); }
+  if (f.system && f.system.length) { const g = document.createElement('optgroup'); g.label = 'Installed on this computer'; f.system.forEach(n => g.append(new Option(n, '"' + n + '"'))); sel.append(g); }
   [['Sans', 'sans-serif'], ['Serif', 'serif'], ['Monospace', 'monospace'], ['Cursive', 'cursive']].forEach(([l, v]) => sel.add(new Option(l, v)));
   sel.value = keep && [...sel.options].some(o => o.value === keep) ? keep : '';
 }
@@ -102,8 +103,17 @@ async function add() {
 }
 async function save() { try { say('Drawing…'); const blob = await make(2); const name = (inputs().text.split('\n')[0].replace(/[^\w ]+/g, '').trim().slice(0, 30) || 'text') + ' - ' + STYLES[chosen].name + '.png'; await SMA.download(name, blob); say('Saved ' + name + '.'); } catch (e) { say(String(e.message || e)); } }
 $('#ts-text').addEventListener('input', later); $('#ts-font').onchange = later; $('#ts-upper').onchange = later;
+$('#ts-addfont').onclick = () => { const f = $('#ts-fontfile'); f.accept = SMA.FONT_ACCEPT || '.ttf,.otf,.ttc,.woff,.woff2'; f.value = ''; f.click(); };
+$('#ts-fontfile').onchange = async ev => {
+  const files = [...ev.target.files]; if (!files.length) return; const before = new Set((window.SMA_FONTS ? window.SMA_FONTS.families().mine : []));
+  say('Adding the font…'); try { await SMA.addFiles(files); } catch (e) { say(String(e.message || e)); return; }
+  for (let i = 0; i < 20 && !(window.SMA_FONTS && window.SMA_FONTS.families().mine.some(n => !before.has(n))); i++) await new Promise(r => setTimeout(r, 150)); // the font is read and registered a moment after it is added
+  const now = window.SMA_FONTS ? window.SMA_FONTS.families().mine : [], fresh = now.find(n => !before.has(n)); fillFonts();
+  if (fresh) { $('#ts-font').value = '"' + fresh + '"'; say('Added “' + fresh + '”. It is kept in your Sources.'); paintCards(); } else say('That did not look like a font file I can read (.ttf .otf .woff .woff2).');
+};
 $('#ts-add').onclick = add; $('#ts-save').onclick = save; $('#ts-close').onclick = () => dlg.close();
 function open() { fillFonts(); say('Pick a look, then Add to design or Save as PNG. Double-click a look to add it.'); if (!dlg.open) dlg.showModal(); paintCards(); $('#ts-text').focus(); $('#ts-text').select(); }
+document.addEventListener('sma-fonts', () => { if (dlg.open) fillFonts(); });
 const rail = $('#tool-tstyle'); if (rail) rail.onclick = open; const hb = $('#h-tstyle'); if (hb) hb.onclick = open;
 window.SMA_TSTYLES = { open, styles: () => STYLES.map(s => s.name), render, draw, choose: i => { chosen = i; } };
 })();

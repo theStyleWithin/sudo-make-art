@@ -535,7 +535,7 @@
 <dialog id="tsdlg">
   <div class="dhead"><h2>Text styles</h2><div class="dact"><button id="ts-close">Close</button></div></div>
   <div id="ts-top"><textarea id="ts-text" rows="2" maxlength="120" spellcheck="false" placeholder="Type your words (up to 4 lines)">Hello</textarea>
-    <label>Font <select id="ts-font"></select></label><label class="cv-chk"><input id="ts-upper" type="checkbox"> CAPITALS</label>
+    <label>Font <select id="ts-font"></select></label><button type="button" id="ts-addfont" title="Add a font file (.ttf .otf .woff .woff2) from this computer. It stays in your Sources and works offline.">+ Add font file…</button><input id="ts-fontfile" type="file" multiple hidden><label class="cv-chk"><input id="ts-upper" type="checkbox"> CAPITALS</label>
     <span class="sp"></span><button id="ts-save">Save as PNG</button><button id="ts-add" class="pri">Add to design</button></div>
   <div id="ts-grid"></div><p id="ts-stat" class="hint"></p>
 </dialog>
