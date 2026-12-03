@@ -103,7 +103,7 @@ async function add() {
 }
 async function save() { try { say('Drawing…'); const blob = await make(2); const name = (inputs().text.split('\n')[0].replace(/[^\w ]+/g, '').trim().slice(0, 30) || 'text') + ' - ' + STYLES[chosen].name + '.png'; await SMA.download(name, blob); say('Saved ' + name + '.'); } catch (e) { say(String(e.message || e)); } }
 $('#ts-text').addEventListener('input', later); $('#ts-font').onchange = later; $('#ts-upper').onchange = later;
-$('#ts-addfont').onclick = () => { const f = $('#ts-fontfile'); f.accept = SMA.FONT_ACCEPT || '.ttf,.otf,.ttc,.woff,.woff2'; f.value = ''; f.click(); };
+$('#ts-addfont').onclick = () => { const f = $('#ts-fontfile'); f.removeAttribute('accept'); f.value = ''; f.click(); }; // no type filter: some Linux file dialogs hide font files when given one; the app checks the files itself
 $('#ts-fontfile').onchange = async ev => {
   const files = [...ev.target.files]; if (!files.length) return; const before = new Set((window.SMA_FONTS ? window.SMA_FONTS.families().mine : []));
   say('Adding the font…'); try { await SMA.addFiles(files); } catch (e) { say(String(e.message || e)); return; }
