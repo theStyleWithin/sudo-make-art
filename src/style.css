@@ -725,3 +725,11 @@ body.chara-mode main,body.chara-mode footer,body.chara-mode #pages,body.chara-mo
 @media(max-width:820px){.ch-grid{grid-template-columns:1fr}.ch-row3{grid-template-columns:1fr}.ch-tiles{grid-template-columns:1fr}.ch-dock{display:none}}
 
 .h-aright{display:flex;gap:8px;align-items:center}#h-acrumbs{margin-top:10px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}#h-acrumbs:empty{display:none}#h-acrumbs .crumb{background:none;border:0;color:inherit;padding:2px 6px;border-radius:6px;cursor:pointer;opacity:.75}#h-acrumbs .crumb.on{opacity:1;font-weight:600}#h-acrumbs .crumb.over,.card2.over{outline:2px dashed var(--acc);outline-offset:2px}.card2 .x.r{right:44px}.card2 input.rn{width:100%;box-sizing:border-box}
+/* phone: the app menu is a tall, scrollable sheet with big touch targets instead of a small dropdown */
+@media (max-width:820px){
+  .appsw-wrap{position:static}
+  #appmenu{position:fixed;left:8px;right:8px;top:56px;bottom:12px;min-width:0;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px;gap:6px;border-radius:14px;box-shadow:0 0 0 100vmax #0008,0 12px 32px #000a;z-index:200}
+  .app-item{min-height:60px;padding:12px 14px;font-size:17px;align-items:center}
+  .app-item small{font-size:13px}
+  .app-item .app-tag{font-size:11px}
+}
