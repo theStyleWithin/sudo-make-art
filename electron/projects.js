@@ -5,7 +5,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const dir = () => { const d = path.join(os.homedir(), 'sudo-make-art', 'projects'); fs.mkdirSync(d, { recursive: true }); return d; };
+const accounts = require('./accounts');
+const dir = () => accounts.filesDir('projects'); // each account has its own projects folder
 const okId = id => typeof id === 'string' && /^[A-Za-z0-9]{4,40}$/.test(id);
 const file = (id, ext) => { if (!okId(id)) throw new Error('Bad project id'); return path.join(dir(), id + ext); };
 
