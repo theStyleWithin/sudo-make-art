@@ -12,11 +12,30 @@ It started as an offline alternative to Canva: a design editor you own, with no 
 - **Native apps.** Linux, Windows (untested, see below) and Android. It does not run in a web browser.
 - **Free and open.** [0BSD](LICENSE): do anything you like with the code. All code is original; third-party pieces are listed at the bottom.
 
-> **⚠️ Windows testers wanted.** The Windows installer and portable exe are built automatically but have **never been run by the maintainer**, who only uses Linux (and tests Android on their own time). They are untested and unsigned, so Windows may show a SmartScreen warning. If you use Windows and try them, please [open an issue](https://github.com/theStyleWithin/sudo-make-art/issues) with what worked and what broke. Fixes are welcome as pull requests.
+> **⚠️ Windows testers wanted.** The Windows installer and portable exe are built automatically but have **never been run by the maintainer**, who only uses Linux (and tests Android on their own time). They are untested and unsigned, so Windows may show a SmartScreen warning. A Windows user reported a start-up crash ([issue #67](https://github.com/theStyleWithin/sudo-make-art/issues/67)) and **0.10.0 includes a fix for it**, but the maintainer cannot verify it on Windows: if it still crashes for you, please [open a new issue](https://github.com/theStyleWithin/sudo-make-art/issues) with what you saw. Fixes are welcome as pull requests.
 
 ![The Sudo Make Art home screen: your projects from every mode in one place](docs/screenshots/home.png)
 
 *The home screen: projects from every mode, side by side. Screenshots in this README are of the real app, with sample content made for it (see [docs/screenshots](docs/screenshots/README.md)).*
+
+## What's new in 0.10.0
+The biggest update so far. Everything below is in the [0.10.0 release](https://github.com/theStyleWithin/sudo-make-art/releases/tag/v0.10.0).
+
+| | |
+|---|---|
+| ![Your account card: a nameplate, an avatar decoration and a name colour only you chose](docs/screenshots/accounts-profile.png) | ![Drawing on a livestream with the Design pens, shown on the stream while you draw](docs/screenshots/live-draw-tools.png) |
+| **[Accounts](#local-accounts)**: name, picture, status note, decorations, your own **display name colour**, and an optional PIN lock or encrypted vault. Everything stays on the computer. | **[Draw on a stream or a video](#draw-on-a-stream-or-a-video)**: the full Design toolset over your live picture, shown on the stream as you draw. |
+| ![Text styles: neon, 3D, chrome, comic, gold and more, with a font menu and Add font file](docs/screenshots/text-styles.png) | ![Sudo Make House: a two-storey plan with stairs, furniture, doors and windows](docs/screenshots/house-plan.png) |
+| **[Text styles](#text-styles-and-your-own-fonts)**: ready-made looks for any words, and **your own font files** (.ttf .otf .woff .woff2) that work in Design, Write and Live. | **[Sudo Make House and CAD](#sudo-make-cad-and-sudo-make-house)**: floors, stairs, plans from photos (beta) and 3D printing (beta). |
+
+Also new:
+- **Record video or audio only (MP3)** in Sudo Make Live: the **Rec** button asks which.
+- **Sudo Write Stuff**: trackers with click-to-check boxes, planners, a password sheet, and schedule templates for Kick, blaze.stream, Rumble and Twitch, plus an Odysee article. Printing for Write, Design, Manga and TCG.
+- **Sudo Make Video**: a free music and sound effects browser, upload-limit checks per site, a media panel with folders, and a **Trim audio** tool.
+- **Design**: Emojis and stickers sizes, researched platform sizes, **pinpoint cut-out** (keep one object), pixel-art output in Convert images, and side panels you can drag wider or narrower.
+- **Home**: a random quote headline each time you open the app (turn it off, or add your own, in Settings → Home quotes).
+- **Phone**: a taller, scrollable app menu.
+- **Linux**: a **.deb** package next to the AppImage. **Android** builds are now signed with the project's own key.
 
 ## Modes at a glance
 Click the name at the top-left (the logo menu) to switch. Every mode keeps its own projects, and they all show up together on the home screen.
@@ -41,8 +60,17 @@ The mode list, opened from the name at the top-left:
 Handy tools that work across modes: **Text Grab** (copy text from anywhere on your screen), **Sudo Take Screenshot**, the **Assets** shelf on the home screen, a **system tray** menu, **Add to Steam**, and **profiles** you can export and import (including from HopCast).
 
 ## Get it
-Downloads (AppImage, Windows installer and portable exe, Android APK) are on the [Releases page](https://github.com/theStyleWithin/sudo-make-art/releases). To publish a new one: GitHub → Actions → build → Run workflow, tick *publish* (bump `version` in `package.json` first).
-Flathub and AUR drafts for other people to submit are in `packaging/`.
+Pick the file for your system from the [latest release](https://github.com/theStyleWithin/sudo-make-art/releases/latest) (see its **Assets** list):
+
+| System | File |
+|---|---|
+| **Linux (any x86_64 distro from 2022 on)** | `Sudo.Make.Art-<version>.AppImage`: download, `chmod +x`, run |
+| **Debian, Ubuntu, Linux Mint, Pop!_OS** | `sudo-make-art_<version>_amd64.deb`: `sudo apt install ./sudo-make-art_<version>_amd64.deb` |
+| **Windows 10/11 (64-bit), untested** | `Sudo.Make.Art.Setup.<version>.exe` (installer) or `Sudo.Make.Art.<version>.exe` (portable, one file). See the Windows note above |
+| **Android 7+** | `Sudo-Make-Art-<version>.apk`. Signed with the project's own key: if you have an older test build, **uninstall it once**, then later updates install over the top |
+| **Flatpak / Arch (AUR)** | Not published yet. The release has a `...-packaging-handoff.zip` (plus `PKGBUILD` and the Flatpak manifest) for someone who wants to submit them. They are untested drafts, see [packaging/README.md](packaging/README.md) |
+
+To publish a new release: bump `version` in `package.json`, then GitHub → Actions → build → Run workflow, tick *publish*. (That step adds an auto-generated change list to the release notes, so tidy them afterwards.)
 
 **Run it from source:**
 ```
@@ -109,6 +137,15 @@ In the **New design** window, **Character card editor** opens a page for writing
 - **Load**: drop a card `.json` or a card `.png` onto the page (V1, V2 and V3 cards are read), or pick one. A plain picture without a card inside is offered as the character's picture instead. Cards are saved automatically and show up on the home screen as "Character card".
 - **Send to Desktop College Dorms** (desktop app): looks for [Desktop College Dorms](https://github.com/theStyleWithin/Desktop-college-dorms) on this computer (installed copy, Flatpak, AppImage in your usual folders, Windows install or portable exe), saves the card as a PNG in Documents/Sudo Make Art/Character cards, and starts the app with `--import-card <that file>`. Use it when the character is for that app and not for an online site. Desktop College Dorms (the version that includes [theStyleWithin/Desktop-college-dorms#50](https://github.com/theStyleWithin/Desktop-college-dorms/pull/50)) imports the card into your open profile and shows it in its card editor; if it is already running, the running window takes it. With an older version the app only starts, and the page tells you where the card file is so you can use **Library > Import cards**. The saved file is always there as a fallback. If the app is not found, the card is still saved and the page says so.
 
+## Text styles and your own fonts
+![Text styles: ready-made looks for any words, with a font menu](docs/screenshots/text-styles.png)
+
+**Text styles** (the **Styles** button in Design, or **Text styles** on Home) turns any words into a finished look: neon sign, 3D block, chrome, comic, bubble gum, sticker, graffiti, fire, ice, gold and more. Type your words, pick a look, then **Add to design** or **Save as PNG** (see-through). Everything is drawn on your computer.
+
+- **Your own fonts, offline.** Press **+ Add font file…** and pick a `.ttf`, `.otf`, `.woff` or `.woff2` file. The font is kept in your Sources library, so it is still there next time, and every look is redrawn in it.
+- **Used everywhere.** A font you add anywhere shows up under *My fonts* in Text styles, the Design font menu, Live text sources and **Sudo Write Stuff**. HTML and PDF exports carry the font inside the file. Word, LibreOffice and RTF exports only name the font, so the other computer needs it installed.
+- The font menu also lists the fonts installed on this computer. Check a font's licence before you use or share work made with it.
+
 ## Source folders
 The Sources panel (design editor) now has folders. Press **+ Folder**, name it, and drag any picture, video, audio file or font into it, or drop files from your computer straight onto a folder. Folders can hold folders, can be dragged into each other or onto the breadcrumb path (Library › Photos › Holiday) to move them, and can be renamed any time with the pencil button or by double-clicking the name. Deleting a folder moves what is inside up one level; nothing inside is deleted. The folder layout is saved on this device.
 
@@ -129,9 +166,12 @@ When you are done, **Export → profile decoration (.asdeco) for Anti-Social…*
 **Send to Anti-Social** (desktop app): the export window has a **Send to Anti-Social** button, and Home has **Import to Anti-Social** (it asks for a `.asdeco` pack you already made). Either one looks for Anti-Social on this computer, saves the pack in Documents/Sudo Make Art/Profile decorations and starts the app with it (`anti-social --import-decorations <pack.asdeco>`, or hands it to the window if the app is already open). Anti-Social adds the decorations to **My decorations** itself and remembers them after you close it. This needs a version of Anti-Social that includes [theStyleWithin/anti-social#9](https://github.com/theStyleWithin/anti-social/pull/9); with an older one the app only starts, and the page tells you where the pack is so you can add it from Settings → Profile decorations. If the app is not found, the pack is still saved and the page says so.
 
 ## Local accounts
+![the account card: a nameplate, an avatar decoration and a chosen name colour](docs/screenshots/accounts-profile.png)
+
 Everyone who uses the computer can have their own account (modelled on how Hop-tunes keeps profiles). When the app opens it asks **Who's using Sudo Make Art?**: pick an account, make a new one, or **Continue as guest**.
 
-- An account has a **name**, a **picture**, a **colour** and a private **status note** (up to 300 characters, only you see it; it sits above your name on Home and in the account card at the top right).
+- An account has a **name**, a **picture**, a **picture colour**, a **name text colour** and a private **status note** (up to 300 characters, only you see it; it sits above your name on Home and in the account card at the top right).
+- The **name text colour** is yours alone: set it in *Edit account* (or Settings → Account) and it shows on Home, the top-right chip, the account card and the lock screen. It is saved only on this account on this computer, never shared or exported, so a nameplate that makes your name hard to read is easy to fix.
 - Each account keeps its own **projects, library (Sources and Assets), folders, settings and live-streaming channels**, apart from everyone else's.
 - **Guest** can use every tool, but **nothing is saved** when they leave, and a guest never owns anyone's data. Guest is never opened by default.
 - The **first account** can take over what the app already held (the checkbox is on by default), so nothing is lost or copied.
@@ -151,8 +191,15 @@ Two more modes in the logo menu (both beta). Everything runs offline in this win
 
 **Sudo Make CAD** is for models you will 3D print. Add boxes, cylinders, spheres, cones, rings, ramps and pyramids; move them by dragging, by arrow keys or by typing millimetres; size and rotate them with numbers. Make any shape a **Hole**, then **Combine** to cut it out of the solids (a real solid merge, not a picture). Pick your printer (Ender 3, Prusa MK4 and MINI, Bambu Lab, or a custom plate) and it tells you the model's size, volume, rough PLA weight, and whether it fits the build plate. **Export** gives an **STL** or **OBJ** for your slicer. Undo and redo, hide shapes, mirror, drop to the plate, and your work is saved with your other projects.
 
+![Sudo Make House: a two-storey plan with stairs, furniture, doors and windows](docs/screenshots/house-plan.png)
+
+![the same house in 3D view](docs/screenshots/house-3d.png)
+
 **Sudo Make House** draws house plans. Drag a **Room** (four walls and a floor), or click **Wall** by wall; add **doors, windows and open doorways** on the walls, and furniture from a library of 22 pieces (beds, sofas, tables, kitchen, bathroom and more). Lengths and areas show in metres or feet. Then switch to **3D view** (walls with real openings, glass in the windows, furniture in 3D; drag to turn, wheel to zoom; **Walls: low** cuts the walls down so you can see inside) or **Walk through** the house in first person (W A S D, drag to look, Shift to run; walls and windows stop you, doorways let you through). **Examples** loads a studio flat or a two-bedroom house to start from. Save the plan or the 3D view as a PNG.
 
+
+### Plans from photos (beta)
+**From photos (beta)** in Sudo Make House builds a plan from pictures you take, and everything stays on the device. You mark the corners and give one real measurement; nothing is guessed from the pictures, so there is no automatic reconstruction. It has tabs for a photo of a plan, a photo of a floor, an object from a photo, a **room by turning** (photos taken turning on the spot: you click where each wall meets the floor, mark doors, windows and furniture, and add the room to the plan), 3D from many photos, and colours. **Print to scale** prints a plan to real scale on normal printers. Tested with made-up photos only, so expect rough edges.
 
 ### 3D printing (beta)
 Sudo Make CAD (Export, "3D print check and parts") and Sudo Make House ("3D print (beta)" button) can prepare a model for a 3D printer: pick your printer's bed, scale it (a house becomes a scale model, 1:50 to 1:200 or your own), cut anything too big into pieces that fit (flat cuts, glue them), check the surface for gaps and thin walls, and save STL files (millimetres) for Cura, PrusaSlicer, Bambu Studio or OrcaSlicer. A house can be printed whole, one floor at a time (stack them), with or without furniture.
@@ -192,6 +239,13 @@ A **Game covers & icons** category (next to Custom PC icons) for custom artwork:
 - **Animated stickers**: emoji and built-in vector shapes that bounce, pulse, beat, spin, wiggle, shake, float or pop in. Drag them in the preview, change size, speed and animation in the panel.
 
 
+## Video: free music, sound effects and upload limits
+![Free music and sound effects: search, CC0 and public domain by default](docs/screenshots/video-free-sounds.png)
+
+- **Free sounds** (Media panel → *Free sounds…*, desktop): search royalty-free music and sound effects on Openverse. Results are **CC0 or public domain by default**, which need no credit; **CC BY** sounds are shown only if you tick the box (free to use, but you must credit the author). Searching sends only the words you type to openverse.org, and **nothing downloads until you press Download** on one sound. Each file is saved with its licence, and **Copy credits** collects the credits you owe.
+- **Check limits…** compares your video's length and size with the upload limits of sites you pick, before you export.
+- The **Media** panel has folders, previews and drag-into-folder, the same as Sources in Design. **Trim audio** (next to Trim video) saves just the part of a sound you choose, with optional fades.
+
 ## Trimming a video
 - **Trim video** (desktop): open a video (or drop one in), watch it in the preview, and drag the two handles on a timeline of thumbnails to pick the part to keep; type exact times, press I and O to set the start and end where the playhead is, step by frame or keyframe, and see the keyframes marked on the timeline. It works like GNOME's Video Trimmer: the default **Lossless** cut copies the video and sound without re-encoding, so even a long film is cut in a fraction of a second with no quality lost, and it can only begin on a keyframe (the yellow marker and a note show where it will really start). **Exact** re-encodes (H.264) so the clip starts on the very frame you chose. You can also remove the sound. The original is never changed; videos the preview player cannot show get an optional lighter preview copy (the cut still uses your original). Works with MP4, MKV, AVI, MOV, WebM, MPG and the other formats the converter reads.
 
@@ -229,6 +283,21 @@ A livestreaming and recording studio inside Sudo Make Art, shaped after the auth
 - Also in Live: **Desktop Audio** (what the computer plays, see below) and a **virtual camera** on Linux. Not included (yet): dual (horizontal and vertical) output.
 - HopCast is GPL-2.0 (it is built from PRISM Live Studio and OBS Studio). Sudo Make Live copies how it looks and works, not its code: everything here is new code, so Sudo Make Art stays 0BSD.
 
+
+
+## Draw on a stream or a video
+![The Design pens open over a live picture, with a switch to show the drawing on the stream while you draw](docs/screenshots/live-draw-tools.png)
+
+In **Sudo Make Live**, the **pen button** in the right-hand tool column opens the full Design toolset (pens, shapes, text, styles, tables and the rest) on a see-through page over your live picture. With **Show on the stream while I draw** ticked, what you draw reaches the stream a moment later, and drawing never pauses or interrupts the stream. **Put it on the stream** keeps the drawing as a picture on top of the scene; select it in the Sources list to move, hide or **Edit the drawing…** again. **Cancel** puts the stream back the way it was. Switching away from Live while drawing does not drop your screen share.
+
+![the finished drawing, now a Drawing source on top of the scene](docs/screenshots/live-draw-on-stream.png)
+
+The same idea works in **Sudo Make Video**: the **Draw** button opens the Design tools over the frame under the playhead and puts the drawing on a new overlay clip. (The video editor cannot update live, so there is no live switch there.) Very large drawings (over about 1.5 MB of editable data) keep the picture but lose their editable layers.
+
+## Record video or audio only
+![the Rec button asks: record video, or record audio only (MP3)](docs/screenshots/live-record-menu.png)
+
+The **Rec** button in Sudo Make Live asks what to record: **Record video** (MKV or MP4, set in Settings → Recording) or **Record audio only (MP3)**. Press it again to stop. Recordings go to the folder you pick in Settings.
 
 ## Desktop audio in Sudo Make Live
 **Desktop Audio** (Sources, + then Audio) puts what the computer is playing into your stream and recording: games, music, a browser. On Linux it records your sound card's monitor with `parec` (package `pulseaudio-utils`, also works on PipeWire) or `pw-record` (package `pipewire-bin`), and you can pick the default output (it follows the system's default output if that changes, for example when you plug in headphones) or a specific output such as speakers or HDMI. It reconnects by itself if the sound server restarts. If neither tool is installed the source says so and how to fix it. On Windows it uses system loopback sound. It goes into the Audio Mixer with its own volume, mute and meter, and, like other inputs, opens when you go live or record.
@@ -292,7 +361,9 @@ Models stay on your computer and carry their own licence: check it before publis
 
 - **Sudo Make Manga** (desktop and Android): a page editor for manga and comics. Page sizes (manga B5, A4, US comic, a tall webtoon strip, square); eight ready-made **panel layouts**, including a slanted manga one; a **Split** tool that cuts a panel with a line you drag (slanted lines make slanted panels, with a gutter between); pictures for panels (pick a file or drop one on a panel, then size and move it inside); **speech bubbles** (oval, rounded, thought cloud, spiky shout) with draggable tails, **caption boxes**, **sound effects** with outlines and tilt, **screentones** (dots, fading dots, lines, cross-hatch, kept inside their panel), **speed lines** (focus and parallel), a pen with a stroke eraser, ordering, undo and redo, and autosave. Export a page as PNG (normal or double size) or **all pages as one PDF**. Saved in a plain `sudo-make-manga` JSON format, and other modes can draw a page or a single panel from a saved manga file.
   - **3D characters**: make an anime-style male or female character (body shape, face, eyes, hair, outfit, colours, accessories), or **import a VRM model**; drag it from the character list onto a panel, then pose it (ready-made poses plus a joint-by-joint editor), turn it round, change the camera and draw it as ink and tones, grey or colour. Choices are thumbnail grids (hair, eyes, outfit, accessory, expression, ready-made pose, camera angle). Nine **expressions** (smile, calm, laugh, surprised, angry, sad, shy, wink, smirk) are picked per placed character, outfits include a school uniform with sailor collar, a blazer with tie and lapels, T-shirt, dress and sportswear. Characters are always still. Imported VRM models keep their author and licence details, shown in the editor: check the licence before you publish pages that use one. Your models and pictures stay on your device. Pictures (JPG, PNG) can be dropped straight into panels. Limits: VRM face expressions and hair physics are ignored; the built-in maker makes simple stylised figures, so a VRoid Studio model gives the best looking result.
-- **Sudo Write Stuff** (desktop): a writer for stories, notes, essays, letters and scripts. Headings, bold, italic, underline, strikethrough, super and subscript, fonts, sizes, text and highlight colours, alignment, bulleted and numbered lists (with indenting), quotes, links, tables (Tab moves between cells), horizontal lines, page breaks and **pictures** (JPG, PNG, GIF; drag and drop or paste, size and align them). Find and replace, an outline of your headings, word and page counts, a word goal with a progress bar, typewriter mode, a distraction-free **Focus** mode, four themes, zoom, and page setup (A4, US Letter, A5, US Legal; margins; line spacing; default font and size; page numbers). Start from a template (blank, story or novel, notes, essay or report, letter, screenplay). Everything autosaves. **Export as PDF** (real, selectable text), **Word (.docx)**, **LibreOffice Writer (.odt)**, **Rich Text (.rtf)**, **plain text**, **Markdown** or a **web page**, and **open** `.docx`, `.odt`, `.txt`, `.md` and `.html` files. The Word, LibreOffice and RTF files are written by code made for this project (no Office or LibreOffice needed to make them) and were checked by opening them in LibreOffice, pandoc and python-docx. Not included yet: spell check (it would need dictionaries downloaded, which only happens when you say yes), comments and tracked changes, headers, footnotes and columns.
+- **Sudo Write Stuff** (desktop): ![a tracker in Sudo Write with check boxes you click](docs/screenshots/write-tracker.png)
+  **New in 0.10.0:** document styles (checklist tracker with click-to-check boxes, password sheet, contacts, planners, habit tracker, budget, inventory, invoice), schedule templates for **Kick, blaze.stream, Rumble and Twitch** (with each site's title limits) and an **Odysee article**, printing, and your own fonts.
+  A writer for stories, notes, essays, letters and scripts. Headings, bold, italic, underline, strikethrough, super and subscript, fonts, sizes, text and highlight colours, alignment, bulleted and numbered lists (with indenting), quotes, links, tables (Tab moves between cells), horizontal lines, page breaks and **pictures** (JPG, PNG, GIF; drag and drop or paste, size and align them). Find and replace, an outline of your headings, word and page counts, a word goal with a progress bar, typewriter mode, a distraction-free **Focus** mode, four themes, zoom, and page setup (A4, US Letter, A5, US Legal; margins; line spacing; default font and size; page numbers). Start from a template (blank, story or novel, notes, essay or report, letter, screenplay). Everything autosaves. **Export as PDF** (real, selectable text), **Word (.docx)**, **LibreOffice Writer (.odt)**, **Rich Text (.rtf)**, **plain text**, **Markdown** or a **web page**, and **open** `.docx`, `.odt`, `.txt`, `.md` and `.html` files. The Word, LibreOffice and RTF files are written by code made for this project (no Office or LibreOffice needed to make them) and were checked by opening them in LibreOffice, pandoc and python-docx. Not included yet: spell check (it would need dictionaries downloaded, which only happens when you say yes), comments and tracked changes, headers, footnotes and columns.
 - **Sudo Make TCG** (desktop): design a whole trading card game. Five frame styles (classic, modern dark, fantasy gold, sci-fi, minimal) plus a **blank card** with no text boxes, five card sizes (standard, tarot, mini, square, bridge), card types with their own colours, cost, stats, rarity gems, rules text with **bold**, *italic* and `{1}` symbols, flavour text, artist credit and copies per deck. **Your own art** (JPG, PNG, WebP or **animated GIF**) goes into the picture box by clicking it or dropping a file on it (a GIF plays in the editor and you choose the frame the printed card uses), and a picture can also be the **background of the entire card**: behind the frame, or full art with see-through text panels. **Holographic foil** (rainbow, prism shards, glitter, etched lines) can cover the picture, the frame or the whole card; in the editor the shine follows your mouse. Card backs, a deck page with a cost curve and a "draw 7" test hand, spreadsheet (CSV) import and export, and art from your Sudo Make Manga pages and panels. Export a card as **PNG or JPG**, every card as one file each (to a folder you choose), **picture sheets** for tabletop programs, or a **PDF**: print sheets at real size (3 × 3 on A4 or US Letter, bleed, crop marks, optional matching back sheets for double-sided printing) or one card per page.
 - **Sudo Make Visual Novel** (desktop, beta): write a story out of scenes. Each scene is a list of steps: lines of dialogue (narration or a character, with expressions), backgrounds, characters shown left, middle or right, music, sound effects, choices that branch, jumps, variables ({name} shows one in a line) and conditions, full-screen pictures, movies, waits, shakes and flashes. **Your own pictures, animated GIFs and videos** go in by drag and drop (a video loops silently as a background, or plays with sound in a Movie step); drop files on the scene list to get a scene per file, drag scenes and steps to reorder them. A live preview shows what the player sees at the selected step. **Manga and Music work together with it**: add a manga's pages or panels as pictures, turn a manga's 3D characters into visual novel characters with nine expressions, and add a Sudo Make Music song as the soundtrack. Export is **only** as a program: a one-file **Linux program** (`.run`) or a **Windows program** (zip), the same way Games does it (Electron's official runtime, downloaded only after you agree, checked against the SHA-256 Electron publishes; the finished program has no network access). The player has a title screen, text speed, auto and skip, history, six save slots and Esc for the menu. A story is one `sudo-make-vn` JSON file holding its pictures and sounds. Not tested: Windows and Android.
 - **Beta**: Sudo Make Manga and Sudo Make Visual Novel are marked beta. The built-in character maker makes simple stylised figures; for the best looking results use a VRM model or your own pictures.

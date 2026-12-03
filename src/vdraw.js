@@ -5,7 +5,7 @@
 'use strict';
 let cur = null;
 const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-function clean(back, keep) { if (!cur) return; const c = cur; cur = null; clearTimeout(c.timer); c.bar.remove(); document.body.classList.remove('vdraw-on'); window.SMA.vdraw.setBackdrop(null); document.removeEventListener('sma-mode', c.onMode); document.removeEventListener('sma-edit', c.sched); document.removeEventListener('pointerup', c.sched, true);
+function clean(back, keep) { if (!cur) return; const c = cur; cur = null; const AT = window.SMA_ARTTOOLS; if (AT) { try { AT.setTool(null); AT.closeFly(); } catch (e) { /* the pen panel is just closed */ } } clearTimeout(c.timer); c.bar.remove(); document.body.classList.remove('vdraw-on'); window.SMA.vdraw.setBackdrop(null); document.removeEventListener('sma-mode', c.onMode); document.removeEventListener('sma-edit', c.sched); document.removeEventListener('pointerup', c.sched, true);
   if (!keep && c.o.live && c.touched) { try { c.o.live.revert(); } catch (e) { /* the stream keeps going either way */ } } // cancelled: the stream goes back to how it was
   if (back && window.SMA.setMode) window.SMA.setMode(c.o.back); }
 // o.live (only while streaming or recording): { update(blob, json), revert() } shows the drawing on the stream while it is being drawn
