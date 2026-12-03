@@ -546,11 +546,14 @@ async function goLive(force) {
     await begin(); for (const c of on) { try { await api.destStart(c.id); } catch (e) { notify(clean(e)); } } if (st.set.alsoRecord) await api.recordStart(st.set.recFormat);
   } catch (e) { notify(clean(e)); stopRecorder(); }
 }
-async function recToggle() {
+async function recToggle(ev) {
   try {
     const has = status.dests && status.dests.find(d => d.id === 'record');
     if (has) { await api.recordStop(); if (!status.dests.some(d => d.kind === 'channel')) await end(); return; }
-    if (!status.live) await begin(); await api.recordStart(st.set.recFormat);
+    // not recording yet: choose video or audio only (MP3)
+    const go = async fmt => { try { if (!status.live) await begin(); await api.recordStart(fmt); } catch (e) { notify(clean(e)); } };
+    const r = $('#lv-rec').getBoundingClientRect();
+    SMA_CTX.show(r.left, r.top - 90, [{ label: 'Record video (' + String(st.set.recFormat).toUpperCase() + ')', fn: () => go(st.set.recFormat) }, { label: 'Record audio only (MP3)', fn: () => go('mp3') }]);
   } catch (e) { notify(clean(e)); }
 }
 async function end() { stopRecorder(); await new Promise(r => setTimeout(r, 450)); await q.catch(() => {}); await api.stop(); st.audio.forEach(a => closeInput(a.id)); mixer(); }

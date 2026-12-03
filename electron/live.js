@@ -102,6 +102,7 @@ function channelDest(c) {
   d.ch = c; return d;
 }
 function recordDest(file, format) {
+  if (format === 'mp3') { const d = new Dest('record', 'record', path.basename(file), () => ['-hide_banner', '-loglevel', 'warning', '-nostdin', '-fflags', '+genpts', '-f', 'flv', '-i', 'pipe:0', '-vn', '-codec:a', 'libmp3lame', '-q:a', '2', '-progress', 'pipe:1', '-stats_period', '1', '-y', file]); d.file = file; return d; } // audio only
   const d = new Dest('record', 'record', path.basename(file), () => [...base, ...(format === 'mp4' ? ['-movflags', '+frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4'] : ['-f', 'matroska']), '-y', file]);
   d.file = file; return d;
 }
@@ -196,7 +197,7 @@ function register() {
     if (!TYPES[c.type].test(c.url)) throw new Error('The address must start with ' + c.type + '://'); if (!protocols().includes(c.type)) throw new Error('This FFmpeg cannot send ' + c.type.toUpperCase() + '. Use your own FFmpeg that includes it (Convert videos > Use my own FFmpeg).');
     S.dests.get(id)?.stop(); const d = channelDest(c); S.dests.set(id, d); d.launch(); push(true); return true; });
   ipcMain.handle('live:dest-stop', (e, id) => { const d = S && S.dests.get(id); if (d) { d.stop(); S.dests.delete(id); push(true); } return true; });
-  ipcMain.handle('live:record-start', (e, format) => { if (!S) throw new Error('Not running'); const fmt = format === 'mp4' ? 'mp4' : 'mkv', t = new Date(), p2 = n => String(n).padStart(2, '0');
+  ipcMain.handle('live:record-start', (e, format) => { if (!S) throw new Error('Not running'); const fmt = format === 'mp4' ? 'mp4' : format === 'mp3' ? 'mp3' : 'mkv', t = new Date(), p2 = n => String(n).padStart(2, '0');
     const file = path.join(recDir(), `SudoMakeLive-${t.getFullYear()}${p2(t.getMonth() + 1)}${p2(t.getDate())}-${p2(t.getHours())}${p2(t.getMinutes())}${p2(t.getSeconds())}.${fmt}`);
     fs.mkdirSync(recDir(), { recursive: true }); S.dests.get('record')?.stop(); const d = recordDest(file, fmt); S.dests.set('record', d); d.launch(); push(true); return file; });
   ipcMain.handle('live:record-stop', () => { const d = S && S.dests.get('record'); if (d) { d.stop(); S.dests.delete('record'); push(true); } return true; });
