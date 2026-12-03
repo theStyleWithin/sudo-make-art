@@ -20,5 +20,5 @@
   <categories><category>Graphics</category></categories>
   <content_rating type="oars-1.1"/>
   <!-- FIXME(owner): Flathub requires at least one screenshot with a public URL -->
-  <releases><release version="0.1.0" date="2026-10-28"/></releases>
+  <releases><release version="0.10.0" date="2026-12-03"/></releases>
 </component>

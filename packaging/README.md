@@ -11,10 +11,10 @@ those packages; whoever submits one becomes its maintainer.
 | `android/README.md` | Android plan (Capacitor) |
 
 ## Before submitting (owner)
-1. Release: in GitHub → Actions → build → Run workflow, tick *publish*. CI builds the AppImage, Windows installers and Android APK and publishes the release. v0.1.0 is already published.
+1. Release: in GitHub → Actions → build → Run workflow, tick *publish*. CI builds the AppImage, Windows installers and Android APK and publishes the release. v0.10.0 is published.
 
 ## Before submitting (packager)
 - Both drafts are UNTESTED: build and run them first (`flatpak-builder`, `makepkg -si`, `namcap`).
 - Flathub: add a screenshot URL to the metainfo, validate with `appstreamcli validate` and `flatpak-builder-lint`.
-- AUR: replace the maintainer line; the v0.1.0 checksum is filled in.
+- AUR: replace the maintainer line; the v0.10.0 checksum is filled in.
 - The app needs no network. Keep it that way: the Flatpak requests no network and no broad filesystem access.

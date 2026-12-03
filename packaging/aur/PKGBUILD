@@ -1,7 +1,7 @@
 # Maintainer: FIXME(packager) <you@example.com>
 # UNTESTED draft: written without makepkg available. Run `makepkg -si` and `namcap` before submitting.
 pkgname=sudo-make-art
-pkgver=0.1.0
+pkgver=0.10.0
 pkgrel=1
 pkgdesc="Offline, local-only tool for designs, videos and photos"
 arch=('any')
@@ -9,7 +9,7 @@ url="https://github.com/theStyleWithin/sudo-make-art"
 license=('0BSD')
 depends=('electron' 'ffmpeg' 'libjxl')  # the system FFmpeg and libjxl are used instead of bundled copies
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('a9fd2c3a49df7f4462d7937ebd6e798d3bfa6d28ebbd51bc9b08cdabaa135933')  # v0.1.0 tarball; re-check with updpkgsums
+sha256sums=('f2f8b620c23690e9234fa720a7944ba9aa35ba7fa8c67b20151a2a141f6449bf')  # v0.10.0 tarball; re-check with updpkgsums
 
 package() {
   cd "$srcdir/$pkgname-$pkgver"
