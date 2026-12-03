@@ -85,7 +85,7 @@ function pick(current, onChange) {
     pop = el('div', { className: 'fp-pop' }); pop.style.cssText = `left:${Math.max(8, Math.min(r.left, innerWidth - 300))}px;top:${Math.min(r.bottom + 4, innerHeight - 360)}px;width:290px`;
     const search = el('input', { className: 'fp-search', placeholder: 'Search fonts…', spellcheck: false }), add = el('button', { type: 'button', className: 'fp-add' }, '+ Add a font file…'), list = el('div', { className: 'fp-list' });
     const match = el('button', { type: 'button', className: 'fp-add' }, '🔎 Match a font from a picture…'); match.onclick = () => { close(); window.SMA_FONTMATCH.open(onChange); };
-    add.onclick = () => { const f = document.querySelector('#file'); f.accept = SMA.FONT_ACCEPT || '.ttf,.otf,.ttc,.woff,.woff2'; f.multiple = true; f.value = ''; f.onchange = () => { SMA.addFiles([...f.files]); f.multiple = false; close(); }; f.click(); };
+    add.onclick = () => { const f = document.querySelector('#file'); f.removeAttribute('accept'); f.multiple = true; f.value = ''; f.onchange = () => { SMA.addFiles([...f.files]); f.multiple = false; close(); }; f.click(); };
     const ownFamilies = [...new Set([...mine.values()].filter(Boolean).map(f => f.family))].sort((a, b) => a.localeCompare(b));
     const render = () => {
       const q = search.value.trim().toLowerCase(), match = n => !q || n.toLowerCase().includes(q); list.textContent = '';
