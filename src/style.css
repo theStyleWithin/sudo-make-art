@@ -730,3 +730,4 @@ body.chara-mode main,body.chara-mode footer,body.chara-mode #pages,body.chara-mo
 .vdraw-bar .vdraw-hint{opacity:.8;font-size:13px}
 .vdraw-bar button{min-height:38px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:#2c2e3a;color:inherit;cursor:pointer}
 .vdraw-bar .vdraw-ok{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
+.vdraw-bar .vdraw-live{display:flex;align-items:center;gap:6px;font-size:13px;color:#ff6b6b;font-weight:700}

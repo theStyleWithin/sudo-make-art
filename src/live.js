@@ -470,11 +470,18 @@ function toggleStudio() { st.studio = !st.studio; if (st.studio) progId = scene(
 function drawOnStream() {
   if (!window.SMA_vdraw) return; const cur = colo().sel && item(colo().sel), ed = cur && cur.design ? cur : null, W = canvas.width, H = canvas.height, tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H;
   const sc = progScene(); paint(tmp.getContext('2d'), { ...sc, items: sc.items.filter(it => it !== ed) });
-  window.SMA_vdraw.open({ w: W, h: H, frame: tmp, design: ed && ed.design, back: 'live', doneLabel: 'Put it on the stream', hint: ed ? 'Editing this drawing. The picture behind is only a guide.' : 'Draw over the live picture. It goes on top of the scene, and you can hide or edit it from the sources list.',
+  // while streaming or recording, the drawing shows on the stream as it is drawn (the stream is never paused or interrupted by the drawing screen)
+  let tmpIt = null, old = null, n = scene().items.filter(i => i.design).length + 1;
+  const live = status.live ? {
+    update: async (blob, json) => { const im = new Image(), u = URL.createObjectURL(blob); im.src = u; await im.decode();
+      if (!tmpIt) { if (ed) { tmpIt = ed; old = rt.get(ed.id); } else { tmpIt = { id: uid(), visible: true, x: 0, y: 0, w: W, h: H, kind: 'image', name: 'Drawing ' + n, src: null }; scene().items.push(tmpIt); colo().sel = tmpIt.id; list(); } }
+      rt.set(tmpIt.id, { el: im, stream: null, err: '' }); },
+    revert: () => { if (!tmpIt) return; if (ed) { if (old) rt.set(ed.id, old); } else { scene().items = scene().items.filter(i => i !== tmpIt); rt.delete(tmpIt.id); colo().sel = null; list(); save(); } tmpIt = null; } } : undefined;
+  window.SMA_vdraw.open({ w: W, h: H, frame: tmp, design: ed && ed.design, back: 'live', live, doneLabel: 'Put it on the stream', hint: ed ? 'Editing this drawing. The picture behind is only a guide.' : 'Draw over the live picture. It goes on top of the scene, and you can hide or edit it from the sources list.',
     onDone: async (blob, json) => {
-      const name = ed ? ed.name : 'Drawing ' + (scene().items.filter(i => i.design).length + 1), file = new File([blob], name + '.png', { type: 'image/png' }); await window.SMA.addFiles([file]);
+      const target = ed || tmpIt, name = target ? target.name : 'Drawing ' + n, file = new File([blob], name + '.png', { type: 'image/png' }); await window.SMA.addFiles([file]);
       const s = window.SMA.getSources().find(x => x.name === file.name && x.blob && x.blob.size === blob.size) || window.SMA.getSources().slice(-1)[0]; if (!s) return; const keepJson = json.length < 1500000 ? json : undefined;
-      if (ed) { dropRuntime(ed.id); rt.delete(ed.id); ed.src = s.id; ed.design = keepJson; save(); list(); runtime(ed); notify('Updated your drawing.'); }
+      if (target) { dropRuntime(target.id); rt.delete(target.id); target.src = s.id; target.design = keepJson; save(); list(); runtime(target); notify(ed ? 'Updated your drawing.' : 'Put your drawing on top of the scene. Select it in the sources list to edit, move or hide it.'); }
       else { const it = addItem({ kind: 'image', name, src: s.id, design: keepJson }); Object.assign(it, { x: 0, y: 0, w: W, h: H }); save(); list(); notify('Put your drawing on top of the scene. Select it in the sources list to edit, move or hide it.'); }
     } });
 }
