@@ -904,3 +904,8 @@ dialog.pr-dlg{width:min(1000px,96vw);max-height:94vh;padding:0;border:1px solid 
   .app-item small{font-size:13px;white-space:normal;overflow-wrap:anywhere}
   .app-item .app-tag{font-size:11px}
 }
+/* draw on video: the bar over the Design tools */
+.vdraw-bar{position:fixed;z-index:300;left:50%;transform:translateX(-50%);bottom:14px;max-width:calc(100vw - 16px);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:var(--panel);border:1px solid var(--acc);border-radius:12px;padding:8px 10px;box-shadow:0 8px 28px #000a}
+.vdraw-bar .vdraw-hint{opacity:.8;font-size:13px}
+.vdraw-bar button{min-height:38px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:#2c2e3a;color:inherit;cursor:pointer}
+.vdraw-bar .vdraw-ok{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}

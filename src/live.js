@@ -21,7 +21,7 @@ const I = (d, w = 20) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fi
 const ICON = {
   plus: I('<path d="M12 5v14M5 12h14"/>'), speaker: I('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/>'), speakerOff: I('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>'), gear: I('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>'),
   trans: I('<path d="M4 5l6 7-6 7zM20 5l-6 7 6 7z"/>'), studio: I('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/>'), music: I('<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/>'),
-  pen: I('<path d="M4 17c3-1 4-8 7-9s2 6 5 5 3-5 4-5"/>'), camera: I('<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M9 7l1.5-2h3L15 7"/>'), bell: I('<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>'),
+  brush: I('<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>'), pen: I('<path d="M4 17c3-1 4-8 7-9s2 6 5 5 3-5 4-5"/>'), camera: I('<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M9 7l1.5-2h3L15 7"/>'), bell: I('<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>'),
   cam: I('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>'), mic: I('<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'), img: I('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4 18l5-5 4 4 3-3 4 4"/>'),
   screen: I('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'), media: I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>'), text: I('<path d="M5 6h14M12 6v13M9 19h6"/>'), color: I('<rect x="4" y="4" width="16" height="16" rx="2" fill="currentColor"/>'),
   chev: I('<path d="M6 9l6 6 6-6"/>', 14),
@@ -268,6 +268,7 @@ function propsDialog(it) {
     box.append(field('X', num('x')), field('Y', num('y')), field('Width', num('w', 1)), field('Height', num('h', 1)));
     const bar = el('div', { className: 'hc-inl' }); [['Fit', () => fitItem(it, it.w || 1, it.h || 1)], ['Fill', () => fitItem(it, it.w || 1, it.h || 1, true)], ['Stretch', () => { Object.assign(it, { x: 0, y: 0, w: canvas.width, h: canvas.height }); save(); }]].forEach(([l, fn]) => { const b = el('button', { textContent: l, className: 'hc-mini' }); b.onclick = () => { fn(); propsDialog(it); }; bar.append(b); }); box.append(field('Size', bar));
     box.append(check('Lock this source in place', it.lock, v => { it.lock = v; save(); }));
+    if (it.design) { const eb = el('button', { textContent: 'Edit the drawing…', className: 'hc-pri' }); eb.onclick = drawOnStream; box.append(eb); }
     if (it.kind === 'text') { const t = el('textarea', { value: it.text }); t.oninput = () => { it.text = t.value; save(); }; box.append(field('Text', t), field('Size', num('size', 8)), field('Color', colorIn('color')), check('Outline', it.stroke, v => { it.stroke = v; save(); }));
       if (window.SMA_FONTS) box.append(field('Font', window.SMA_FONTS.pick(it.font || 'Arial', n => { it.font = n; save(); }))); }
     if (it.kind === 'color') box.append(field('Color', colorIn('color')));
@@ -465,12 +466,25 @@ async function restoreDialog() {
 
 // ---------- right-hand tool column ----------
 function toggleStudio() { st.studio = !st.studio; if (st.studio) progId = scene().id; else switchProgram(scene().id); save(); render(); }
+// the Design tools on a see-through page over the live picture (src/vdraw.js); the result becomes a picture on top of the scene
+function drawOnStream() {
+  if (!window.SMA_vdraw) return; const cur = colo().sel && item(colo().sel), ed = cur && cur.design ? cur : null, W = canvas.width, H = canvas.height, tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H;
+  const sc = progScene(); paint(tmp.getContext('2d'), { ...sc, items: sc.items.filter(it => it !== ed) });
+  window.SMA_vdraw.open({ w: W, h: H, frame: tmp, design: ed && ed.design, back: 'live', doneLabel: 'Put it on the stream', hint: ed ? 'Editing this drawing. The picture behind is only a guide.' : 'Draw over the live picture. It goes on top of the scene, and you can hide or edit it from the sources list.',
+    onDone: async (blob, json) => {
+      const name = ed ? ed.name : 'Drawing ' + (scene().items.filter(i => i.design).length + 1), file = new File([blob], name + '.png', { type: 'image/png' }); await window.SMA.addFiles([file]);
+      const s = window.SMA.getSources().find(x => x.name === file.name && x.blob && x.blob.size === blob.size) || window.SMA.getSources().slice(-1)[0]; if (!s) return; const keepJson = json.length < 1500000 ? json : undefined;
+      if (ed) { dropRuntime(ed.id); rt.delete(ed.id); ed.src = s.id; ed.design = keepJson; save(); list(); runtime(ed); notify('Updated your drawing.'); }
+      else { const it = addItem({ kind: 'image', name, src: s.id, design: keepJson }); Object.assign(it, { x: 0, y: 0, w: W, h: H }); save(); list(); notify('Put your drawing on top of the scene. Select it in the sources list to edit, move or hide it.'); }
+    } });
+}
 function sidebar() {
   const bar = $('#hc-side'); bar.textContent = '';
   const btn = (icon, title, on, fn, badge) => { const b = el('button', { innerHTML: ICON[icon], title, className: 'hc-tool' + (on ? ' on' : '') }); b.setAttribute('aria-label', title); if (badge) b.append(el('i', { className: 'hc-badge2', textContent: String(badge) })); b.onclick = fn; bar.append(b); return b; };
   btn('studio', 'Studio mode: set up the next scene before it goes out', st.studio, toggleStudio);
   btn('music', 'Music: play files from Sources into the mix', music.el && !music.el.paused, () => musicDialog());
-  btn('pen', 'Draw on the picture (Esc stops, right-click clears)', pen.on, () => { pen.on = !pen.on; if (pen.on) colo().sel = null; sidebar(); list(); if (pen.on) flash('Drawing is on. Drag on the picture. Esc stops; right-click clears.'); });
+  btn('brush', 'Draw on the picture with all the Design tools (pens, shapes, text, styles, tables...) and put it on the stream', false, drawOnStream);
+  btn('pen', 'Quick pen: scribble straight on the picture (Esc stops, right-click clears)', pen.on, () => { pen.on = !pen.on; if (pen.on) colo().sel = null; sidebar(); list(); if (pen.on) flash('Drawing is on. Drag on the picture. Esc stops; right-click clears.'); });
   if (window.sma.pinpoint) btn('camera', 'Sudo Take Screenshot: freeze the screen and point at a picture', false, pinpointShot);
   bar.append(el('span', { className: 'hc-sp' })); btn('gear', 'Settings', false, () => settingsDialog('General')); bar.append(el('span', { className: 'hc-grow' }));
   btn('bell', 'Notifications', false, notifDialog, unread);

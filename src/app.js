@@ -214,7 +214,8 @@ function drawText(e, g) {
   }
   el('rect', { width: e.w, height: e.h, fill: 'transparent' }, g); // hit area
 }
-const bgCss = () => (doc.bg === 'transparent' ? 'repeating-conic-gradient(#d4d4d4 0% 25%, #ffffff 0% 50%) 0 0 / 28px 28px' : doc.bg); // transparent pages show a checkerboard
+let backdrop = null; // a picture shown behind the page while drawing over a video frame (never exported, see src/vdraw.js)
+const bgCss = () => backdrop ? `url("${backdrop}") 0 0 / 100% 100% no-repeat` : (doc.bg === 'transparent' ? 'repeating-conic-gradient(#d4d4d4 0% 25%, #ffffff 0% 50%) 0 0 / 28px 28px' : doc.bg); // transparent pages show a checkerboard
 const bgFill = () => (doc.bg === 'transparent' ? '#ffffff' : doc.bg); // for formats that cannot be see-through (JPG, PDF)
 function render() {
   svg.setAttribute('viewBox', `0 0 ${doc.w} ${doc.h}`);
@@ -832,6 +833,12 @@ window.SMA.design = {
   load: json => { adopt(JSON.parse(json)); sel = null; undoS = []; redoS = []; fit(); },
 };
 window.SMA.setMode = setMode;
+// drawing over a video frame: a transparent page the size of the video, the frame behind it, and the drawing out as a see-through PNG (src/vdraw.js)
+window.SMA.vdraw = {
+  begin: d => { adopt(d); sel = null; undoS = []; redoS = []; backdrop = null; },
+  setBackdrop: u => { backdrop = u || null; render(); }, fit: () => fit(), count: () => doc.pages.reduce((n, p, i) => n + (i === doc.cur ? doc.els : p.els).filter(e => !e.guide).length, 0), serialize,
+  png: async () => { const xml = cleanSVG(), img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml); }); const cv = document.createElement('canvas'); cv.width = doc.w; cv.height = doc.h; cv.getContext('2d').drawImage(img, 0, 0, doc.w, doc.h); return new Promise(r => cv.toBlob(r, 'image/png')); },
+};
 
 document.addEventListener('sma-fonts', () => { if (!document.body.classList.contains('home-mode')) render(); }); // a font finished loading: draw again so text uses it
 
