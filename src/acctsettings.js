@@ -138,7 +138,7 @@ function nameColour(me) {
 function account(body) {
   const me = I.me();
   body.append(I.plated(me, h('div', { class: 'acct-me' }, I.avatar(me, 56), h('div', {}, h('b', { style: I.ncs(me) }, me.name), h('small', {}, 'Created ' + (me.created ? new Date(me.created).toLocaleDateString() : 'before accounts existed') + '. Everything here stays on this computer.')))),
-    h('div', { class: 'acct-btns' }, h('button', { type: 'button', onclick: () => { close(); I.editCurrent(); } }, 'Edit name, picture and colour'), h('button', { type: 'button', onclick: () => { close(); window.SMA_ACCOUNTS.leave(); } }, 'Switch account'), h('button', { type: 'button', class: 'danger', onclick: () => { close(); I.removeAccount(); } }, 'Remove this account…')),
+    h('div', { class: 'acct-btns' }, h('button', { type: 'button', onclick: () => { close(); I.editCurrent(); } }, 'Edit name, picture and colours'), h('button', { type: 'button', onclick: () => { close(); window.SMA_ACCOUNTS.leave(); } }, 'Switch account'), h('button', { type: 'button', class: 'danger', onclick: () => { close(); I.removeAccount(); } }, 'Remove this account…')),
     nameColour(me),
     h('p', { class: 'acct-hint left' }, 'Each account has its own projects, library, folders and settings. Removing an account deletes all of them from this computer.'));
 }

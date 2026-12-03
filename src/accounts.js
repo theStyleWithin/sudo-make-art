@@ -87,21 +87,25 @@ function editor(existing, done, cancel) {
   const name = h('input', { type: 'text', maxlength: 40, value: state.name, placeholder: 'Your name', 'aria-label': 'Name' }), err = h('p', { class: 'acct-err', role: 'alert' });
   const prev = h('div', { class: 'acct-prev' }), sw = h('div', { class: 'acct-sw' });
   const paint = () => { prev.replaceChildren(h('div', { style: 'padding:18px' }, avatar({ ...state, name: name.value || '?' }, 88))); sw.replaceChildren(...COLORS.map(c => h('button', { type: 'button', class: 'acct-c' + (c === state.color ? ' on' : ''), style: 'background:' + c, 'aria-label': 'Colour ' + c, onclick: () => { state.color = c; paint(); } }))); };
+  const ncIn = h('input', { type: 'color', value: state.nameColor || '#ffffff', 'aria-label': 'Name text colour' });
+  const ncShow = () => { const c = state.nameColor || ''; name.style.color = c; };
+  ncIn.oninput = () => { state.nameColor = ncIn.value; ncShow(); };
+  const ncRow = h('div', { class: 'acct-btns' }, ncIn, h('button', { type: 'button', onclick: () => { state.nameColor = ''; ncIn.value = '#ffffff'; ncShow(); } }, 'Reset'));
   const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async ev => { try { state.avatar = await readPicture(ev.target.files[0]); err.textContent = ''; paint(); } catch (e) { err.textContent = e.message; } ev.target.value = ''; } });
   const decos = h('div', { class: 'acct-decos' });
   const paintDecos = () => { decos.replaceChildren(h('div', { class: 'acct-lbl' }, 'Decorations (optional)'), ...Object.keys(DECO_KINDS).map(k => h('div', { class: 'acct-deco' }, state.deco[k] ? h('img', { src: state.deco[k], alt: '', class: 'acct-dprev ' + k }) : h('span', { class: 'acct-dprev none' }, 'none'), h('span', {}, DECO_KINDS[k][0].toUpperCase() + DECO_KINDS[k].slice(1)), state.deco[k] ? h('button', { type: 'button', onclick: () => { delete state.deco[k]; paintDecos(); paint(); } }, 'Remove') : null)), h('p', { class: 'acct-hint left' }, 'Make your own in New design → Profile decorations, then press “Use on my Sudo Make Art account”.')); };
   const bring = first ? h('input', { type: 'checkbox', checked: true, id: 'acct-bring' }) : null;
   const box = h('div', { class: 'acct-card' }, h('h2', {}, existing ? 'Edit account' : 'New account'),
-    h('div', { class: 'acct-edit' }, prev, h('div', { class: 'acct-fields' }, h('label', {}, 'Name', name), h('div', { class: 'acct-lbl' }, 'Colour'), sw, h('div', { class: 'acct-btns' }, h('button', { type: 'button', onclick: () => file.click() }, state.avatar ? 'Change picture…' : 'Choose a picture…'), h('button', { type: 'button', onclick: () => { state.avatar = ''; paint(); } }, 'Remove picture')))),
+    h('div', { class: 'acct-edit' }, prev, h('div', { class: 'acct-fields' }, h('label', {}, 'Name', name), h('div', { class: 'acct-lbl' }, 'Name text colour (only on this account)'), ncRow, h('div', { class: 'acct-lbl' }, 'Picture background colour'), sw, h('div', { class: 'acct-btns' }, h('button', { type: 'button', onclick: () => file.click() }, state.avatar ? 'Change picture…' : 'Choose a picture…'), h('button', { type: 'button', onclick: () => { state.avatar = ''; paint(); } }, 'Remove picture')))),
     existing ? decos : null,
     first ? h('label', { class: 'acct-bring' }, bring, ' Bring in the projects and library I already have (they stay private to this account)') : null,
     h('p', { class: 'acct-hint' }, 'Accounts are not passwords: they just keep each person’s projects, library and settings apart. Everything stays on this computer.'), err, file,
     h('div', { class: 'acct-btns end' }, h('button', { type: 'button', onclick: () => cancel && cancel() }, 'Cancel'), h('button', { type: 'button', class: 'pri', onclick: () => {
       const n = name.value.trim().replace(/\s+/g, ' '); if (!n) { err.textContent = 'Give the account a name.'; name.focus(); return; }
-      fresh(); let a; if (existing) { a = list.find(x => x.id === existing.id); if (!a) { err.textContent = 'That account is gone.'; return; } Object.assign(a, { name: n.slice(0, 40), color: state.color, avatar: state.avatar, deco: cleanDeco(state.deco) }); }
-      else { a = { id: 'a' + rnd().slice(0, 8), name: n.slice(0, 40), color: state.color, avatar: state.avatar, status: '', legacy: !!(bring && bring.checked), created: Date.now() }; list.push(a); }
+      fresh(); let a; if (existing) { a = list.find(x => x.id === existing.id); if (!a) { err.textContent = 'That account is gone.'; return; } Object.assign(a, { name: n.slice(0, 40), color: state.color, avatar: state.avatar, nameColor: /^#[0-9a-f]{6}$/i.test(state.nameColor || '') ? state.nameColor : '', deco: cleanDeco(state.deco) }); }
+      else { a = { id: 'a' + rnd().slice(0, 8), name: n.slice(0, 40), color: state.color, avatar: state.avatar, nameColor: /^#[0-9a-f]{6}$/i.test(state.nameColor || '') ? state.nameColor : '', status: '', legacy: !!(bring && bring.checked), created: Date.now() }; list.push(a); }
       if (!save()) { err.textContent = 'Could not save (the picture may be too big). Try a smaller one.'; if (!existing) list.pop(); return; } done(a); } }, existing ? 'Save' : 'Create account')));
-  if (existing) paintDecos(); name.addEventListener('input', paint); name.addEventListener('keydown', ev => { if (ev.key === 'Enter') box.querySelector('.pri').click(); }); paint(); setTimeout(() => name.focus(), 30); return box;
+  ncShow(); if (existing) paintDecos(); name.addEventListener('input', paint); name.addEventListener('keydown', ev => { if (ev.key === 'Enter') box.querySelector('.pri').click(); }); paint(); setTimeout(() => name.focus(), 30); return box;
 }
 function removeAccount(a, then) {
   if (!confirm(`Remove "${a.name}"?\n\nThis deletes the account and ALL of its projects, library, folders and settings from this computer. It cannot be undone.`)) return;
