@@ -493,8 +493,7 @@ function sidebar() {
   btn('music', 'Music: play files from Sources into the mix', music.el && !music.el.paused, () => musicDialog());
   btn('pen', 'Draw on the picture with all the Design tools (pens, shapes, text, styles, tables...). It shows on the stream as you draw', false, drawOnStream);
   if (window.sma.pinpoint) btn('camera', 'Sudo Take Screenshot: freeze the screen and point at a picture', false, pinpointShot);
-  bar.append(el('span', { className: 'hc-sp' })); btn('gear', 'Settings', false, () => settingsDialog('General')); bar.append(el('span', { className: 'hc-grow' }));
-  btn('bell', 'Notifications', false, notifDialog, unread);
+  bar.append(el('span', { className: 'hc-sp' })); btn('bell', 'Notifications', false, notifDialog, unread); btn('gear', 'Settings', false, () => settingsDialog('General')); bar.append(el('span', { className: 'hc-grow' }));
 }
 function notifDialog() { unread = 0; sidebar(); dlg({ title: 'Notifications', buttons: [{ label: 'OK', primary: true }], body: box => { if (!notices.length) para(box, ['Nothing new.']); notices.forEach(n => box.append(el('p', { className: 'hc-hint big', textContent: new Date(n.at).toLocaleTimeString() + '   ' + n.t }))); } }); }
 function musicDialog() {
