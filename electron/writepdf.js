@@ -11,7 +11,7 @@ const inch = mm => mm / 25.4;
 function register() {
   ipcMain.handle('writepdf:render', async (e, html, o) => {
     if (typeof html !== 'string' || html.length < 20 || html.length > 190e6) throw new Error('Nothing to print.'); o = o || {};
-    const [pw, ph] = PAGES[o.page] || PAGES.a4, m = MARGINS[o.margin] || MARGINS.normal;
+    const [bw, bh] = PAGES[o.page] || PAGES.a4, [pw, ph] = o.land ? [bh, bw] : [bw, bh], m = MARGINS[o.margin] || MARGINS.normal;
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sma-pdf-')), file = path.join(dir, 'doc.html'); fs.writeFileSync(file, html);
     const win = new BrowserWindow({ show: false, width: 900, height: 1200, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false, partition: 'writepdf-' + Date.now() } });
     try {
