@@ -641,7 +641,7 @@ function setZoom(z) { zoom = Math.max(0.05, Math.min(4, z)); render(); }
 $('#zoomin').onclick = () => setZoom(zoom * 1.2); $('#zoomout').onclick = () => setZoom(zoom / 1.2);
 function fit() { const s = $('#stage'); const pi = FLAT.findIndex(([, w, h]) => w === doc.w && h === doc.h); sizeSel.value = pi < 0 ? '' : String(pi); const phone = matchMedia('(max-width:820px)').matches, pad = phone ? 24 : 80;
   const room = s.clientHeight - (phone && !sel ? innerHeight * 0.38 : 0); // keep space for the properties sheet
-  zoom = Math.max(0.05, Math.min((s.clientWidth - pad) / doc.w, (room - pad) / doc.h, 1)); render(); }
+  zoom = Math.max(0.05, Math.min((s.clientWidth - pad) / doc.w, (room - pad) / doc.h, Math.max(doc.w, doc.h) <= 256 ? 4 : 1)); render(); } // tiny pictures (emoji, small icons) open magnified so they can be drawn on
 $('#fit').onclick = fit;
 $('#stage').addEventListener('wheel', ev => { if (ev.ctrlKey) { ev.preventDefault(); setZoom(zoom * (ev.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, { passive: false });
 
