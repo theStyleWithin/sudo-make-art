@@ -40,5 +40,23 @@ function boxFrom(p) { // p = { l:[u,v], r:[u,v], top:v, depth, w, h, fr, camH, y
   const dp = p.depth > 0 ? p.depth : Math.max(20, wd * 0.6), hh = topHeight(p, p.l, p.r) || heightAt((p.l[1] + p.r[1]) / 2, p.top, p.w, p.h, p.fr, p.camH, p.tilt);
   return { c: [mx + nx * dp / 2, my + ny * dp / 2], w: wd, d: dp, h: Math.max(5, hh), ang: Math.atan2(ey, ex) / D2R, m };
 }
-window.SMA_houseroom = { floorPoint, heightAt, fitRoom, toRoom, boxFrom };
+// a ray through a picture point: horizontal direction on the plan (per unit t) and how far it drops per t
+function rayDir(u, v, w, h, fr, tiltDeg, yawDeg) {
+  const f = fr * Math.max(w, h), a = (u - w / 2) / f, b = (v - h / 2) / f, th = (tiltDeg || 0) * D2R, yd = b * Math.cos(th) + Math.sin(th), zz = Math.cos(th) - b * Math.sin(th); if (!(zz > 0.02)) return null;
+  const y = yawDeg * D2R, s = Math.sin(y), c = Math.cos(y); return { dx: a * c + zz * s, dy: a * s - zz * c, yd };
+}
+// the room box in its own frame (corner at 0,0, size fit.w x fit.d): first wall a ray from inside meets. wall 0 = y 0, 1 = x w, 2 = y d, 3 = x 0
+function wallHit(fit, ox, oy, dx, dy) {
+  let best = null; const tryT = (t, wall) => { if (t > 1e-6 && (!best || t < best.t)) best = { t, wall, x: ox + dx * t, y: oy + dy * t }; };
+  if (dx > 1e-9) tryT((fit.w - ox) / dx, 1); else if (dx < -1e-9) tryT(-ox / dx, 3); if (dy > 1e-9) tryT((fit.d - oy) / dy, 2); else if (dy < -1e-9) tryT(-oy / dy, 0); return best;
+}
+// a door or window marked by two clicks (bottom-left and top-right) in one photo, seen from camera position pos (plan cm, the same frame as the floor points)
+function openingFrom(m, fit) {
+  const o = toRoom(m.pos, fit), t = fit.a * D2R, c = Math.cos(t), s = Math.sin(t), hits = [];
+  for (const q of [m.p1, m.p2]) { const r = rayDir(q[0], q[1], m.w, m.h, m.fr, m.tilt, m.yaw); if (!r) return null; const dx = r.dx * c + r.dy * s, dy = -r.dx * s + r.dy * c, hit = wallHit(fit, o[0], o[1], dx, dy); if (!hit) return null; hits.push({ ...hit, z: m.camH - r.yd * hit.t }); }
+  if (hits[0].wall !== hits[1].wall) return null; const along = q => (hits[0].wall % 2 ? q.y : q.x), s1 = along(hits[0]), s2 = along(hits[1]), lo = Math.min(hits[0].z, hits[1].z), hi = Math.max(hits[0].z, hits[1].z);
+  if (hi - lo < 20 || Math.abs(s1 - s2) < 20) return null; const door = m.kind === 'door', sill = door ? 0 : Math.max(0, lo);
+  return { x: (hits[0].x + hits[1].x) / 2, y: (hits[0].y + hits[1].y) / 2, w: Math.abs(s1 - s2), h: door ? hi : hi - sill, sill, kind: door ? 'door' : 'window', wall: hits[0].wall };
+}
+window.SMA_houseroom = { rayDir, wallHit, openingFrom, floorPoint, heightAt, fitRoom, toRoom, boxFrom };
 })();
