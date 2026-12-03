@@ -17,13 +17,19 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm
       - run: npm run dist:linux 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
         shell: bash
       - if: failure()
         shell: bash
         run: echo "::error title=linux build failed::$(tail -n 40 build.log | tr '\n' ' ' | cut -c1-3000)"
       - uses: actions/upload-artifact@v4
-        with: { name: linux-appimage, path: 'dist/*.AppImage' }
+        with:
+          name: linux-appimage
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.rpm
 
   windows:
     runs-on: windows-latest

@@ -9,7 +9,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist:linux": "node scripts/fetch-libjxl.js && node scripts/build-spout.js && electron-builder --linux AppImage --publish never",
+    "dist:linux": "node scripts/fetch-libjxl.js && node scripts/build-spout.js && electron-builder --linux AppImage deb rpm --publish never",
     "dist:win": "node scripts/fetch-libjxl.js && node scripts/build-spout.js && electron-builder --win nsis portable --publish never",
     "web:build": "node scripts/web-build.js",
     "android:sync": "node scripts/web-build.js && cap sync android",
@@ -45,8 +45,11 @@
     },
     "linux": {
       "target": [
-        "AppImage"
+        "AppImage",
+        "deb",
+        "rpm"
       ],
+      "maintainer": "Gamehopper <noreply@users.noreply.github.com>",
       "category": "Graphics",
       "icon": "build/icon.png",
       "executableName": "sudo-make-art"
