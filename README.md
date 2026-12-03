@@ -136,7 +136,16 @@ Everyone who uses the computer can have their own account (modelled on how Hop-t
 - **Guest** can use every tool, but **nothing is saved** when they leave, and a guest never owns anyone's data. Guest is never opened by default.
 - The **first account** can take over what the app already held (the checkbox is on by default), so nothing is lost or copied.
 - The top-right chip opens the account card: status note, **Switch account**, **Edit account** (and **Remove this account**, which deletes only that account's data).
-- Accounts are not passwords. They keep each person's work apart; they are not a lock, and nothing leaves the computer. Not per account (shared by the whole computer): downloaded models, tray settings, and files saved to Pictures and Documents.
+- Accounts are not locked unless you choose to lock them (below). Nothing leaves the computer. Not per account (shared by the whole computer): downloaded models, tray settings, and files saved to Pictures and Documents.
+
+### Settings: locks, the vault and decorations
+The chip's card has a **Settings** button (Account, Security, Decorations). What matters is your choice:
+- **No lock**: anyone who opens the app can open the account.
+- **Lock with a PIN or passcode** (the "curtain"): asked each time the account opens. It hides the account from people nearby. **Nothing is encrypted**: whoever can read the files can still read the projects.
+- **Lock and encrypt my projects** (the "vault"): the passcode also seals every project (contents, names and thumbnails) with AES-256-GCM. A random master key does the sealing and your passcode only wraps it (PBKDF2-SHA-256, 600,000 rounds), so changing the passcode never re-writes your projects. The key stays in memory only; it is gone when you close the app or press **Lock now**.
+- **There is no recovery.** If you forget a vault passcode the projects cannot be opened by anyone. A short PIN can be guessed by trying every combination, so use 8+ digits or a passcode for a vault. The kind of project and its date stay visible so Home can sort them; the library (Sources and Assets) is **not** encrypted in this version.
+- You can change the passcode, add or remove encryption (projects are re-written to match), or turn the lock off, each by entering the current passcode. Wrong tries at the lock screen are slowed down.
+- **Decorations** tab: add your own avatar decoration, nameplate or banner from a PNG, JPG, WebP, GIF or SVG file, or from a `.asdeco` pack (the same packs Anti-Social imports), and replace or remove them. Big pictures are shrunk to fit; videos in a pack are skipped. You can still draw one in New design -> Profile decorations.
 
 ## Custom PC icons
 A **Custom PC icons** category in the New design window, for people who theme their desktop: folders (classic, dark, flat), CDs and DVDs (dark or silver), SD and microSD cards, rounded and round app icons, and a presentation sheet for each kind (a ready-made "my icon pack" picture), plus the usual icon sizes (1024 down to 16). Everything is made of ordinary shapes and text, so recolor it, swap the symbol or letters, resize it. Shapes can now have a two-colour gradient (straight or radial), and a page can be transparent (shown as a checkerboard). Export as PNG (keeps the see-through background), SVG, **ICO** (Windows icon, 16 to 256) or an **icon set zip** (PNG sizes 16 to 512 laid out like an icon theme, plus the SVG).

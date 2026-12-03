@@ -8,7 +8,7 @@ if (!SMA) return;
 const ipc = window.sma && window.sma.projects;
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open('sudo-make-art-projects', 1); r.onupgradeneeded = () => r.result.createObjectStore('p', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const tx = async (mode, fn) => { const db = await idb(); return new Promise((res, rej) => { const q = fn(db.transaction('p', mode).objectStore('p')); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); };
-const Store = ipc ? { list: () => ipc.list(), get: id => ipc.get(id), put: r => ipc.put(r), del: id => ipc.del(id), folder: () => ipc.folder() } : {
+const Raw = ipc ? { list: () => ipc.list(), get: id => ipc.get(id), put: r => ipc.put(r), del: id => ipc.del(id), folder: () => ipc.folder() } : {
   list: async () => (await tx('readonly', s => s.getAll())).map(({ data, ...m }) => m).sort((a, b) => b.updated - a.updated),
   get: id => tx('readonly', s => s.get(id)),
   put: async r => { const m = { ...r, updated: Date.now() }; await tx('readwrite', s => s.put(m)); return m; },
@@ -18,7 +18,10 @@ const Store = ipc ? { list: () => ipc.list(), get: id => ipc.get(id), put: r => 
 
 const mode = () => document.body.classList.contains('chara-mode') ? 'chara' : document.body.classList.contains('avatar-mode') ? 'avatar' : document.body.classList.contains('write-mode') ? 'write' : document.body.classList.contains('tcg-mode') ? 'tcg' : document.body.classList.contains('vn-mode') ? 'vn' : document.body.classList.contains('manga-mode') ? 'manga' : document.body.classList.contains('games-mode') ? 'game' : document.body.classList.contains('music-mode') ? 'music' : document.body.classList.contains('tiles-mode') ? 'tiles' : document.body.classList.contains('pixels-mode') ? 'pixel' : document.body.classList.contains('video-mode') ? 'video' : 'design';
 const api = t => (t === 'video' ? window.SMA_video : t === 'pixel' ? window.SMA_pixels : t === 'tiles' ? window.SMA_tiles : t === 'music' ? window.SMA_music : t === 'game' ? window.SMA_games : t === 'manga' ? window.SMA_manga : t === 'vn' ? window.SMA_vn : t === 'tcg' ? window.SMA_tcg : t === 'chara' ? window.SMA_chara : t === 'avatar' ? window.SMA_avatar : t === 'write' ? window.SMA_write : SMA.design);
-SMA.store = Store;
+// a locked-with-vault account has its projects sealed on the way in and opened on the way out (src/vault.js); otherwise this is the plain store
+const Store = window.SMA_VAULT ? window.SMA_VAULT.wrapStore(Raw) : Raw;
+SMA.store = Store; SMA.storeRaw = Raw;
+document.addEventListener('sma-unlocked', () => { try { render(); } catch (e) { /* home not ready */ } });
 const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 // ----- autosave (only after the user actually edits something) -----
