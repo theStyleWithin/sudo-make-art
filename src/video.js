@@ -318,6 +318,7 @@ function renderProps() {
   if (c.kind === 'overlay') {
     p.append(num('Size (% of width)', c, 'scale', { min: 0.02, max: 1.5, step: 0.01 }), num('Rotation (°)', c, 'rot', { min: -360, max: 360, step: 1 }), num('Opacity', c, 'opacity', { type: 'range', min: 0, max: 1, step: 0.05 }),
       num('X (0–1)', c, 'x', { step: 0.01, min: 0, max: 1 }), num('Y (0–1)', c, 'y', { step: 0.01, min: 0, max: 1 }));
+    if (c.design) btn('Edit the drawing…', () => drawHere());
     btn('Swap the image…', () => { replacing = c.id; banner('Pick another image in Media to swap it in. Esc to cancel.'); });
     p.append(Object.assign(document.createElement('p'), { className: 'hint', textContent: 'Drag it in the preview to move it. Size is a fraction of the video width.' }));
   }
@@ -563,6 +564,19 @@ canvas.addEventListener('contextmenu', ev => { ev.preventDefault(); const r = ca
   const hit = [...project.clips].reverse().find(c => (c.kind === 'text' || c.kind === 'overlay' || c.kind === 'sticker') && t >= c.start && t < c.start + c.dur && c._box && x >= c._box[0] && x <= c._box[0] + c._box[2] && y >= c._box[1] && y <= c._box[1] + c._box[3]);
   if (hit) { sel = hit.id; renderTimeline(); renderProps(); }
   window.SMA_CTX && SMA_CTX.show(ev.clientX, ev.clientY, (() => { const here = { label: 'Add text here', fn: () => { addText(); const n = find(sel); if (n) { n.x = x / project.w; n.y = y / project.h; draw(); save(); renderProps(); } } }; return hit ? [here, 'sep', { label: 'Delete', hint: 'Del', danger: true, fn: del }] : [here]; })());  });
+// ---------- draw on the video: the Design tools on a see-through page over this frame (src/vdraw.js) ----------
+function drawHere() {
+  if (!window.SMA_vdraw) return; pause(); const cur = sel && find(sel), ed = cur && cur.kind === 'overlay' && cur.design ? cur : null, keep = ed ? ed.opacity : 1;
+  if (ed) { ed.opacity = 0; draw(); } const fr = document.createElement('canvas'); fr.width = project.w; fr.height = project.h; fr.getContext('2d').drawImage(canvas, 0, 0, project.w, project.h); if (ed) { ed.opacity = keep; draw(); }
+  window.SMA_vdraw.open({ w: project.w, h: project.h, frame: fr, design: ed && ed.design, back: 'video', doneLabel: 'Put it on the video', hint: ed ? 'Editing this drawing. The frame behind is only a guide.' : 'Draw over this frame. It goes on the timeline from here, and you can stretch it afterwards.',
+    onDone: async (blob, json) => {
+      const name = ed ? ed.name : 'Drawing ' + (project.clips.filter(k => k.design).length + 1), file = new File([blob], name + '.png', { type: 'image/png' }); await SMA.addFiles([file]);
+      const s = SMA.getSources().find(x => x.name === file.name && x.blob && x.blob.size === blob.size) || SMA.getSources().slice(-1)[0]; if (!s) return; commit(); const keepJson = json.length < 1500000 ? json : undefined;
+      if (ed) { disposeMedia(ed.id); ed.src = s.id; ed.design = keepJson; sel = ed.id; } else { const c = { id: uid(), kind: 'overlay', name, src: s.id, start: t, dur: Math.min(5, Math.max(1, endTime() - t || 5)), x: 0.5, y: 0.5, scale: 1, rot: 0, opacity: 1, design: keepJson }; project.clips.push(c); sel = c.id; }
+      sizeCanvas(); refreshAll(); seek(t); save();
+    } });
+}
+$('#v-draw').onclick = drawHere;
 $('#v-split').onclick = split; $('#v-del').onclick = del; $('#v-addtext').onclick = addText;
 $('#v-add').onclick = () => { const f = $('#file'); f.accept = 'video/*,audio/*,image/*'; f.multiple = true; f.value = ''; f.onchange = () => { SMA.addFiles([...f.files]); f.multiple = false; }; f.click(); };
 $('#v-zoom').oninput = e => { pps = +e.target.value; renderTimeline(); };
