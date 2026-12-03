@@ -3,7 +3,7 @@
 // "Monitor of …" inputs), so on Linux this records the sound card's monitor with parec (PulseAudio and PipeWire's pulse
 // layer) or pw-record (PipeWire), and hands raw 48 kHz stereo to the page. On Windows the page asks for system loopback
 // audio from the screen-capture API, answered below. Nothing is saved to disk and nothing leaves the computer.
-const { ipcMain, session, desktopCapturer } = require('electron');
+const { app, ipcMain, session, desktopCapturer } = require('electron');
 const { spawn, execFile } = require('child_process');
 
 const jobs = new Map(); // id -> { source, p (the recording process), sink, retries, poll }
@@ -50,7 +50,8 @@ function register() {
   ipcMain.handle('deskaudio:list', () => list());
   ipcMain.handle('deskaudio:start', (e, id, source) => start(e.sender, String(id), source ? String(source) : ''));
   ipcMain.handle('deskaudio:stop', (e, id) => { stop(String(id)); return true; });
-  if (process.platform === 'win32') session.defaultSession.setDisplayMediaRequestHandler((req, cb) => { desktopCapturer.getSources({ types: ['screen'] }).then(s => cb({ video: s[0], audio: 'loopback' })).catch(() => cb({})); });
+  // register() runs while the app starts, before Electron is ready, and the default session does not exist until then (reading it earlier crashes the app on Windows)
+  if (process.platform === 'win32') app.whenReady().then(() => session.defaultSession.setDisplayMediaRequestHandler((req, cb) => { desktopCapturer.getSources({ types: ['screen'] }).then(s => cb({ video: s[0], audio: 'loopback' })).catch(() => cb({})); }));
 }
 const stopAll = () => { for (const id of [...jobs.keys()]) stop(id); };
 module.exports = { register, stopAll };
