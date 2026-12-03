@@ -31,6 +31,7 @@ const printer = require('./printer');
 const fontmatch = require('./fontmatch');
 const modelhub = require('./modelhub');
 const housemodels = require('./housemodels');
+const freesounds = require('./freesounds');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
@@ -152,6 +153,7 @@ printer.register();
 fontmatch.register();
 modelhub.register();
 housemodels.register();
+freesounds.register();
 app.setName('Sudo Make Art');
 // One copy only. Starting the app again (from the launcher, say) brings the running copy back from the tray instead of opening a second one.
 const gotLock = !!process.env.SMA_MULTI || app.requestSingleInstanceLock();

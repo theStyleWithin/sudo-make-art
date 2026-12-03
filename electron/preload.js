@@ -24,6 +24,14 @@ contextBridge.exposeInMainWorld('sma', {
     open: url => ipcRenderer.invoke('modelhub:open', url),
     onProgress: cb => on('modelhub:progress', cb),
   },
+  freesounds: {
+    search: (q, kind, withCredit, page) => ipcRenderer.invoke('freesounds:search', q, kind, withCredit, page),
+    download: item => ipcRenderer.invoke('freesounds:download', item),
+    cancel: () => ipcRenderer.invoke('freesounds:cancel'),
+    credits: () => ipcRenderer.invoke('freesounds:credits'),
+    open: url => ipcRenderer.invoke('freesounds:open', url),
+    folder: () => ipcRenderer.invoke('freesounds:folder'),
+  },
   fontmatch: {
     index: () => ipcRenderer.invoke('fontmatch:index'),
     plan: (id, weight, format) => ipcRenderer.invoke('fontmatch:plan', id, weight, format),

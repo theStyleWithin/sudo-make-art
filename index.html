@@ -462,6 +462,7 @@
   <div id="v-banner" hidden><span id="v-banner-t"></span> <button id="v-banner-x" hidden>Cancel</button></div>
   <div class="v-mid">
     <aside id="v-bin"><div class="shead"><b>Media</b><span><button id="v-newfolder" title="Make a folder here (the same folders as Sources in Design)">+ Folder</button> <button id="v-add">+ Add files</button></span></div><div id="v-crumbs"></div><div id="v-binlist"></div></aside>
+    <aside id="v-bin"><div class="shead"><b>Media</b><button id="v-add">+ Add files</button><button id="v-free" hidden title="Find free music and sound effects online">Free sounds…</button></div><div id="v-binlist"></div></aside>
     <section id="v-stage"><canvas id="v-canvas"></canvas></section>
     <aside id="v-props"></aside>
   </div>
@@ -494,6 +495,17 @@
       <progress id="fm-prog" max="1" value="0" hidden></progress><div id="fm-status"></div>
     </div>
     <div id="fm-results"><p class="hint">Matches appear here, best first. You can decline or rename any of them.</p></div>
+  </div>
+</dialog>
+<dialog id="fsdlg">
+  <div class="dhead"><h2>Free music and sound effects</h2><button id="fs-close">✕</button></div>
+  <div class="fs-body">
+    <div class="mh-tabs"><button class="on" data-kind="sfx">Sound effects</button><button data-kind="music">Music</button></div>
+    <div class="mh-search"><input id="fs-q" placeholder="Search, for example thunder or calm piano" autocomplete="off" spellcheck="false"><button id="fs-go">Search</button></div>
+    <label class="fs-opt"><input type="checkbox" id="fs-by"> Also show CC BY sounds (free to use, but you must credit the author)</label>
+    <p class="hint">Searching contacts openverse.org, which only receives the words you type. Sounds show CC0 or public domain by default, which need no credit. Nothing downloads until you press Download on one sound. Each file is saved with its licence.</p>
+    <div id="fs-list"></div>
+    <div class="fs-foot"><span id="fs-stat"></span><button id="fs-credits" title="Copy the credits for everything you downloaded">Copy credits</button><button id="fs-folder">Open folder</button></div>
   </div>
 </dialog>
 <dialog id="mhdlg">
@@ -593,6 +605,7 @@
 <script src="src/ai.js"></script>
 <script src="src/modelhub.js"></script>
 <script src="src/printer.js"></script>
+<script src="src/freesounds.js"></script>
 <script src="src/home.js"></script>
 <script src="src/convert.js"></script>
 <script src="src/vconvert.js"></script>
