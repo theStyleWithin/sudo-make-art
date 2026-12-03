@@ -528,10 +528,12 @@
       <button data-tool="erase">Erase</button>
       <button data-tool="restore">Restore</button>
       <button data-tool="magic">Magic remove</button>
+      <button data-tool="pin" title="Point at the object you want to keep; the background around it is removed">Pinpoint cut-out</button>
       <button data-tool="mark">Remove mark</button>
       <button data-tool="aifill" id="ie-aibtn" hidden>AI fill</button>
       <button id="ie-auto">Auto-remove plain background</button>
       <label id="ie-sizewrap">Brush size <input id="ie-size" type="range" min="4" max="120" value="30"></label>
+      <div id="ie-pinwrap" hidden><div class="ie-pinrow"><button id="ie-pinkeep" class="on" title="Brush over a part of the object it missed">+ Keep this</button><button id="ie-pinremove" title="Brush over a part of the background it kept">− Remove this</button></div><div class="ie-pinrow"><button id="ie-pincut" class="pri" disabled>Cut out the object</button><button id="ie-pinreset" disabled>Start over</button></div><small id="ie-pinstat"></small></div>
       <label id="ie-tolwrap" hidden>Tolerance <input id="ie-tol" type="range" min="0" max="100" value="12"></label>
       <div id="ie-ai" hidden>
         <label>Replace with <input id="ie-aiprompt" placeholder="e.g. empty grass, clear sky"></label>
@@ -552,6 +554,7 @@
 <script src="src/emoji.js"></script>
 <script src="src/asdeco.js"></script>
 <script src="src/filters.js"></script>
+<script src="src/pincut.js"></script>
 <script src="src/imgedit.js"></script>
 <script src="src/app.js"></script>
 <script src="src/shapes.js"></script>

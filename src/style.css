@@ -753,3 +753,6 @@ body.rsz-drag{cursor:col-resize;user-select:none}body.rsz-drag *{cursor:col-resi
 #at-ctl,#at-sel{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#at-sel label{display:flex;gap:4px;align-items:center}#at-sel input[type=text]{width:96px;font-family:ui-monospace,monospace}#at-sel input[type=number]{width:64px}
 #at-time,#at-len{font:12px ui-monospace,monospace;opacity:.8}
 #at-foot{display:flex;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);background:var(--panel);flex-wrap:wrap}#at-stat{opacity:.75;font-size:12px}
+
+/* Pinpoint cut-out (src/imgedit.js, src/pincut.js) */
+#ie-pinwrap{display:flex;flex-direction:column;gap:6px}.ie-pinrow{display:flex;gap:6px;flex-wrap:wrap}#ie-pinwrap button.on{background:var(--acc);color:#fff}#ie-pinstat{opacity:.75;line-height:1.35}
