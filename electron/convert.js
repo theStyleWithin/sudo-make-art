@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 
 const IN_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.bmp', '.gif', '.tif', '.tiff', '.jxl', '.exr', '.psd']);
-const OUT_EXT = { jxl: '.jxl', avif: '.avif', webp: '.webp', jpeg: '.jpg', png: '.png' };
+const OUT_EXT = { jxl: '.jxl', avif: '.avif', webp: '.webp', jpeg: '.jpg', png: '.png', pixels: '.png' };
 const DIRECT_FOR_CJXL = new Set(['.png', '.jpg', '.jpeg', '.gif']); // formats cjxl/cjpegli read themselves
 const HAS_ALPHA = new Set(['.png', '.webp', '.gif', '.tif', '.tiff', '.avif', '.exr', '.psd', '.jxl']);
 const MAX_ITEMS = 50000;
@@ -81,12 +81,13 @@ async function convertOne(it, spec, job) {
   const inExt = path.extname(it.path).toLowerCase(), outExt = OUT_EXT[spec.format], stem = path.basename(it.path, path.extname(it.path));
   const rel = path.dirname(it.rel); if (path.isAbsolute(it.rel) || it.rel.split(/[\\/]/).includes('..')) throw new Error('Bad path');
   const destDir = spec.outDir ? path.join(spec.outDir, rel === '.' ? '' : rel) : path.dirname(it.path);
-  let dest = path.join(destDir, stem + outExt);
+  const base = stem + (spec.format === 'pixels' ? ' pixels' : ''); // pixel art is a new picture next to the original, so it says so in its name
+  let dest = path.join(destDir, base + outExt);
   if (path.resolve(dest) === path.resolve(it.path) && spec.conflict !== 'overwrite') spec = { ...spec, conflict: 'rename' }; // never replace the original unless asked
   const key = process.platform === 'win32' ? dest.toLowerCase() : dest, mine = job.claimed.has(key); // another file in this same batch already took this name
   if (mine || fs.existsSync(dest)) {
     if (!mine && spec.conflict === 'skip') return { status: 'skipped', note: 'already exists' };
-    if (mine || spec.conflict === 'rename') { let k = 1, cand; do { cand = path.join(destDir, `${stem} (${k++})${outExt}`); } while (fs.existsSync(cand) || job.claimed.has(process.platform === 'win32' ? cand.toLowerCase() : cand)); dest = cand; }
+    if (mine || spec.conflict === 'rename') { let k = 1, cand; do { cand = path.join(destDir, `${base} (${k++})${outExt}`); } while (fs.existsSync(cand) || job.claimed.has(process.platform === 'win32' ? cand.toLowerCase() : cand)); dest = cand; }
   }
   job.claimed.add(process.platform === 'win32' ? dest.toLowerCase() : dest);
   if (inExt === '.jxl' && spec.format === 'jxl' && (!spec.downscale || spec.downscale.mode === 'none')) return { status: 'skipped', note: 'already JPEG XL' };
@@ -134,6 +135,13 @@ async function encode(file, inExt, spec, job, tmp, out) {
     }
     case 'webp': await ffFrom(['-c:v', 'libwebp', '-quality', String(spec.lossless ? 100 : q), '-compression_level', String(Math.round((effort - 1) * 6 / 8)), ...(spec.lossless ? ['-lossless', '1'] : [])], []); return;
     case 'png': await ffFrom(['-c:v', 'png', '-compression_level', String(effort), '-pred', 'mixed'], []); return;
+    case 'pixels': { // pixel art: shrink to a grid of big pixels, limit the colours, and (optionally) blow it back up to the original size without smoothing
+      const B = spec.pixel.size, C = spec.pixel.colors, dith = spec.pixel.dither ? 'bayer:bayer_scale=3' : 'none';
+      const g = [`format=rgba`, `scale='max(1,trunc(iw/${B}))':'max(1,trunc(ih/${B}))':flags=area`];
+      if (C) g.push(`split[a][b];[a]palettegen=max_colors=${C}:reserve_transparent=1:stats_mode=full[p];[b][p]paletteuse=dither=${dith}:alpha_threshold=128`);
+      if (spec.pixel.keepSize) g.push(`format=rgba`, `scale='iw*${B}':'ih*${B}':flags=neighbor`); // back to plain colours first, or the scaler would dither a palette picture a second time
+      await ffFrom(['-c:v', 'png', '-compression_level', '9', '-pred', 'mixed'], [g.join(',')]); return;
+    }
     case 'avif': {
       const crf = Math.round((100 - q) * 0.63), cpu = String(Math.max(0, Math.min(8, 9 - effort)));
       const enc = ['-c:v', 'libaom-av1', '-b:v', '0', '-crf', String(spec.lossless ? 0 : crf), '-cpu-used', cpu, '-still-picture', '1', ...(spec.lossless ? ['-aom-params', 'lossless=1'] : []), '-f', 'avif'];
@@ -156,6 +164,7 @@ function validate(spec) {
   if (spec.outDir && !approvedOut.has(spec.outDir)) throw new Error('The output folder was not chosen through the app');
   if (!['skip', 'rename', 'overwrite'].includes(spec.conflict)) spec.conflict = 'rename';
   spec.threads = Math.round(clamp(spec.threads, 1, 32, 2)); spec.stripMeta = !!spec.stripMeta;
+  const px = spec.pixel || {}; spec.pixel = { size: Math.round(clamp(px.size, 2, 64, 8)), colors: [0, 4, 8, 16, 32, 64, 128, 256].includes(+px.colors) ? +px.colors : 0, dither: !!px.dither, keepSize: px.keepSize !== false };
   return spec;
 }
 

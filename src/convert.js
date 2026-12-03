@@ -5,7 +5,7 @@ const api = window.sma && window.sma.convert, $ = s => document.querySelector(s)
 if (!api) return;
 $('#mode-convert').hidden = false; $('#h-convert').hidden = false; $('#h-convert').onclick = () => window.SMA.setMode('convert');
 
-const DEFAULT_Q = { jxl: 80, avif: 65, webp: 80, jpeg: 85, png: 80 };
+const DEFAULT_Q = { jxl: 80, avif: 65, webp: 80, jpeg: 85, png: 80, pixels: 80 };
 let items = [], outDir = null, running = false, started = 0, tools = null, seq = 0;
 const byId = new Map(), rows = new Map();
 
@@ -13,15 +13,15 @@ const fmt = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' K
 const el = (tag, attrs = {}, text) => Object.assign(document.createElement(tag), attrs, text !== undefined ? { textContent: text } : {});
 
 // ---------- remembered settings ----------
-const FIELDS = ['format', 'quality', 'effort', 'ds', 'ds1', 'ds2', 'conflict', 'threads'], CHECKS = ['lossless', 'transcode', 'times', 'delete'];
+const FIELDS = ['format', 'quality', 'effort', 'ds', 'ds1', 'ds2', 'conflict', 'threads', 'pxsize', 'pxcolors'], CHECKS = ['lossless', 'transcode', 'times', 'delete', 'pxdither', 'pxkeep'];
 function saveOpts() { try { const o = {}; FIELDS.forEach(k => { o[k] = $('#cv-' + k).value; }); CHECKS.forEach(k => { o[k] = $('#cv-' + k).checked; }); o.delete = false; localStorage.setItem('sma-convert', JSON.stringify(o)); } catch (e) {} } // never remember "delete originals"
 function loadOpts() { try { const o = JSON.parse(localStorage.getItem('sma-convert') || '{}'); FIELDS.forEach(k => { if (o[k] !== undefined) $('#cv-' + k).value = o[k]; }); CHECKS.forEach(k => { if (o[k] !== undefined) $('#cv-' + k).checked = o[k]; }); } catch (e) {} }
 
 // ---------- option visibility ----------
 function sync() {
   const f = $('#cv-format').value;
-  $('#cv-qrow').hidden = f === 'png'; $('#cv-lossrow').hidden = !['jxl', 'webp', 'avif'].includes(f); $('#cv-trrow').hidden = f !== 'jxl';
-  $('#cv-effrow').hidden = f === 'jpeg';
+  $('#cv-qrow').hidden = f === 'png' || f === 'pixels'; $('#cv-lossrow').hidden = !['jxl', 'webp', 'avif'].includes(f); $('#cv-trrow').hidden = f !== 'jxl';
+  $('#cv-effrow').hidden = f === 'jpeg' || f === 'pixels'; $('#cv-pixrow').hidden = f !== 'pixels'; $('#cv-pxout').textContent = $('#cv-pxsize').value;
   const ds = $('#cv-ds').value; $('#cv-dsrow').hidden = ds === 'none'; $('#cv-ds2').hidden = ds !== 'resolution';
   $('#cv-ds1').title = { percent: 'Percent (1-100)', resolution: 'Width', shortest: 'Pixels', longest: 'Pixels', megapixels: 'Megapixels (for example 2)' }[ds] || '';
   $('#cv-qout').textContent = $('#cv-quality').value; $('#cv-eout').textContent = $('#cv-effort').value;
@@ -31,7 +31,7 @@ function sync() {
   $('#cv-go').disabled = running || !items.length;
 }
 $('#cv-format').onchange = () => { $('#cv-quality').value = DEFAULT_Q[$('#cv-format').value]; sync(); saveOpts(); };
-['cv-quality', 'cv-effort', 'cv-ds', 'cv-ds1', 'cv-ds2', 'cv-lossless', 'cv-transcode', 'cv-conflict', 'cv-times', 'cv-threads'].forEach(id => { $('#' + id).oninput = () => { sync(); saveOpts(); }; });
+['cv-pxsize', 'cv-pxcolors', 'cv-pxdither', 'cv-pxkeep', 'cv-quality', 'cv-effort', 'cv-ds', 'cv-ds1', 'cv-ds2', 'cv-lossless', 'cv-transcode', 'cv-conflict', 'cv-times', 'cv-threads'].forEach(id => { $('#' + id).oninput = () => { sync(); saveOpts(); }; });
 
 // ---------- the file list ----------
 function addItems(list) {
@@ -90,6 +90,7 @@ $('#cv-go').onclick = async () => {
   const ds = $('#cv-ds').value;
   const spec = { format: f, quality: +$('#cv-quality').value, effort: +$('#cv-effort').value, lossless: $('#cv-lossless').checked && !$('#cv-lossrow').hidden, transcode: $('#cv-transcode').checked,
     downscale: { mode: ds, value: +$('#cv-ds1').value, value2: +$('#cv-ds2').value }, outDir, conflict: $('#cv-conflict').value, keepTimes: $('#cv-times').checked, stripMeta: $('#cv-meta').checked, deleteOriginal: $('#cv-delete').checked,
+    pixel: { size: +$('#cv-pxsize').value, colors: +$('#cv-pxcolors').value, dither: $('#cv-pxdither').checked, keepSize: $('#cv-pxkeep').checked },
     threads: +$('#cv-threads').value, items: todo.map(i => ({ id: i.id, path: i.path, rel: i.rel })) };
   running = true; started = Date.now(); let finished = 0; const total = todo.length; $('#cv-go').hidden = true; $('#cv-cancel').hidden = false; $('#cv-prog').max = total; $('#cv-prog').value = 0; sync();
   offs.forEach(o => o()); offs.length = 0;
