@@ -886,3 +886,4 @@ dialog.pr-dlg{width:min(1000px,96vw);max-height:94vh;padding:0;border:1px solid 
 #hs-pdlg{position:fixed;inset:0;z-index:60;background:#000a;display:flex;align-items:center;justify-content:center;padding:12px}
 #hs-pdlg .hs-pbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;max-width:420px;width:100%;display:flex;flex-direction:column;gap:8px}
 #hs-pdlg .hs-prow{display:flex;gap:8px;justify-content:flex-end}#hs-pdlg .hs-pchk{display:inline}
+#v-limit{font-size:12px;opacity:.85;margin:0 8px;max-width:360px}

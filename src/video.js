@@ -44,7 +44,15 @@ function setTransition(b, type, dur) { // keeps the outgoing clip ending exactly
 }
 let cancelFlag = false;
 function banner(text, cancellable) { $('#v-banner-t').textContent = text || ''; $('#v-banner-x').hidden = !cancellable; $('#v-banner').hidden = !text; }
-function save() { try { localStorage.setItem('sma-video', JSON.stringify(project)); } catch (e) {} }
+function save() { try { localStorage.setItem('sma-video', JSON.stringify(project)); } catch (e) {} limitCheck(); }
+// Upload limits copied from each site's own pages or upload screens (they can change): [name, longest in seconds or 0 for none, biggest file as text]
+const SITES = [['KamTape', 35 * 60, '500 MB'], ['X / Twitter (free account)', 140, '512 MB'], ['Bluesky', 10 * 60, '300 MB'], ['Threads', 5 * 60, '1 GB'], ['TikTok', 10 * 60, 'about 300 MB on phones'], ['Rumble', 0, '15 GB'], ['Odysee', 0, '16 GB']];
+function limitCheck() {
+  const out = $('#v-limit'), sel = $('#v-site'); if (!out || !sel) return; const L = SITES[sel.value]; if (!L) { out.textContent = ''; return; }
+  const len = endTime(), longest = L[1], ok = !longest || len <= longest;
+  out.textContent = `${L[0]}: ${longest ? 'up to ' + fmt(longest).replace(/\.0$/, '') : 'no length limit'}, files up to ${L[2]}. ${ok ? 'Your video fits the length.' : 'Your video is ' + fmt(len).replace(/\.0$/, '') + ', too long.'}`;
+  out.style.color = ok ? '' : '#ef4444';
+}
 function commit() { undoS.push(JSON.stringify(project)); if (undoS.length > 100) undoS.shift(); redoS = []; document.dispatchEvent(new Event('sma-edit')); }
 function restore(j) { project = JSON.parse(j); if (sel && !find(sel)) sel = null; sizeCanvas(); refreshAll(); }
 
@@ -590,6 +598,7 @@ canvas.addEventListener('pointerup', () => {
 
 // ---------- wiring ----------
 SIZES.forEach(([n], i) => $('#v-size').add(new Option(n, i)));
+SITES.forEach(([n], i) => $('#v-site').add(new Option(n, i))); $('#v-site').onchange = limitCheck;
 $('#v-size').onchange = () => { commit(); [, project.w, project.h] = SIZES[$('#v-size').value]; sizeCanvas(); draw(); save(); };
 $('#v-play').onclick = () => (playing ? pause() : play());
 $('#v-lanes').addEventListener('contextmenu', ev => { ev.preventDefault(); const d = ev.target.closest('.clip'); if (d && find(d.dataset.id)) { sel = d.dataset.id; renderTimeline(); renderProps(); }
