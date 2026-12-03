@@ -116,7 +116,7 @@ function gate() {
   const err = h('p', { class: 'acct-err', role: 'alert' }), go = h('button', { type: 'button', class: 'pri' }, 'Unlock');
   let fails = 0, busy = false;
   const ov = h('div', { id: 'acct-gate', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Unlock ' + me.name },
-    h('div', { class: 'acct-wrap' }, A.plated(me, h('div', { class: 'acct-gt' }, A.avatar(me, 96), h('h1', {}, me.name))),
+    h('div', { class: 'acct-wrap' }, A.plated(me, h('div', { class: 'acct-gt' }, A.avatar(me, 96), h('h1', { style: A.ncs(me) }, me.name))),
       h('p', { class: 'acct-hint' }, l.type === 'vault' ? 'This account’s projects are sealed in a vault. Enter your ' + (l.kind === 'pin' ? 'PIN' : 'passcode') + ' to open them.' : 'This account is locked. Enter your ' + (l.kind === 'pin' ? 'PIN' : 'passcode') + ' to open it.'),
       h('div', { class: 'acct-gf' }, pass, go), err,
       h('button', { type: 'button', class: 'acct-guest', onclick: () => window.SMA_ACCOUNTS.leave() }, 'Switch account')));

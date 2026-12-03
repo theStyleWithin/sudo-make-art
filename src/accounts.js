@@ -24,7 +24,7 @@ function cleanDeco(d) { const out = {}; if (d && typeof d === 'object') for (con
 // A lock (set in Settings): 'curtain' = a passcode that hides the account (not encryption); 'vault' = the passcode also encrypts the projects (see src/vault.js).
 const B64 = /^[A-Za-z0-9+\/=]{8,2000}$/;
 function cleanLock(l) { if (!l || typeof l !== 'object' || !['curtain', 'vault'].includes(l.type) || !B64.test(l.salt || '')) return null; const it = +l.it; if (!(it >= 1000 && it <= 5000000)) return null; if (l.type === 'curtain' ? !B64.test(l.hash || '') : !B64.test(l.wrap || '')) return null; return { type: l.type, kind: l.kind === 'pin' ? 'pin' : 'pass', salt: l.salt, it, ...(l.type === 'curtain' ? { hash: l.hash } : { wrap: l.wrap }) }; }
-function load() { try { const o = JSON.parse(ls(getI, LKEY) || 'null'); list = o && Array.isArray(o.list) ? o.list.filter(a => a && /^[a-z0-9]{4,20}$/.test(a.id)).map(a => ({ id: a.id, name: String(a.name || 'Account').slice(0, 40), color: COLORS.includes(a.color) ? a.color : COLORS[0], avatar: typeof a.avatar === 'string' && a.avatar.startsWith('data:image/') && a.avatar.length < 400000 ? a.avatar : '', status: String(a.status || '').slice(0, 300), legacy: !!a.legacy, created: +a.created || 0, deco: cleanDeco(a.deco), lock: cleanLock(a.lock) })) : []; } catch (e) { list = []; } }
+function load() { try { const o = JSON.parse(ls(getI, LKEY) || 'null'); list = o && Array.isArray(o.list) ? o.list.filter(a => a && /^[a-z0-9]{4,20}$/.test(a.id)).map(a => ({ id: a.id, name: String(a.name || 'Account').slice(0, 40), color: COLORS.includes(a.color) ? a.color : COLORS[0], avatar: typeof a.avatar === 'string' && a.avatar.startsWith('data:image/') && a.avatar.length < 400000 ? a.avatar : '', status: String(a.status || '').slice(0, 300), legacy: !!a.legacy, created: +a.created || 0, deco: cleanDeco(a.deco), nameColor: /^#[0-9a-f]{6}$/i.test(a.nameColor || '') ? a.nameColor : '', lock: cleanLock(a.lock) })) : []; } catch (e) { list = []; } }
 function save() { try { ls(setI, LKEY, JSON.stringify({ v: 1, list })); return true; } catch (e) { return false; } }
 load();
 
@@ -65,6 +65,7 @@ window.addEventListener('pagehide', () => { if (temporary && isTemp(NS)) { dropT
 
 // ---------- the pieces of the screen ----------
 const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v === true ? '' : v); } for (const kid of kids.flat()) if (kid != null) e.append(kid.nodeType ? kid : document.createTextNode(kid)); return e; };
+const ncs = a => (a && a.nameColor ? 'color:' + a.nameColor : null); // the name colour this account chose (per account, never shared)
 const initial = a => (a.name.trim()[0] || '?').toUpperCase();
 function avatar(a, size) {
   const e = h('span', { class: 'acct-av', style: `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.46)}px;background:${a ? a.color : '#4b4e5c'}` }); if (a && a.avatar) e.style.backgroundImage = `url("${a.avatar}")`; else e.textContent = a ? initial(a) : '👤';
@@ -113,7 +114,7 @@ function removeAccount(a, then) {
 function picker() {
   const ov = h('div', { id: 'acct-pick', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Who is using Sudo Make Art' }); document.body.append(ov);
   const show = () => {
-    fresh(); const tiles = list.map(a => { const t = h('div', { class: 'acct-tilewrap' }, h('button', { type: 'button', class: 'acct-tile', title: 'Open ' + a.name, onclick: () => open(a) }, avatar(a, 96), h('b', {}, (a.lock ? '🔒 ' : '') + a.name), a.status ? h('small', {}, a.status.slice(0, 60)) : null), h('span', { class: 'acct-tm' }, h('button', { type: 'button', title: 'Edit', 'aria-label': 'Edit ' + a.name, onclick: () => form(a) }, '✎'), h('button', { type: 'button', title: 'Remove', 'aria-label': 'Remove ' + a.name, onclick: () => removeAccount(a, show) }, '×'))); return t; });
+    fresh(); const tiles = list.map(a => { const t = h('div', { class: 'acct-tilewrap' }, h('button', { type: 'button', class: 'acct-tile', title: 'Open ' + a.name, onclick: () => open(a) }, avatar(a, 96), h('b', { style: ncs(a) }, (a.lock ? '🔒 ' : '') + a.name), a.status ? h('small', {}, a.status.slice(0, 60)) : null), h('span', { class: 'acct-tm' }, h('button', { type: 'button', title: 'Edit', 'aria-label': 'Edit ' + a.name, onclick: () => form(a) }, '✎'), h('button', { type: 'button', title: 'Remove', 'aria-label': 'Remove ' + a.name, onclick: () => removeAccount(a, show) }, '×'))); return t; });
     ov.replaceChildren(h('div', { class: 'acct-wrap' }, h('h1', {}, list.length ? 'Who’s using Sudo Make Art?' : 'Welcome to Sudo Make Art'),
       list.length ? null : h('p', { class: 'acct-hint' }, 'Make an account to keep your own projects and library, or just carry on as a guest.'),
       h('div', { class: 'acct-tiles' }, tiles, h('div', { class: 'acct-tilewrap' }, h('button', { type: 'button', class: 'acct-tile add', onclick: () => form(null) }, h('span', { class: 'acct-av plus' }, '+'), h('b', {}, 'New account')))),
@@ -139,15 +140,15 @@ function chip() {
   for (const id of ['acct-chip', 'acct-card', 'h-acct']) { const old = document.getElementById(id); if (old) old.remove(); } // rebuilt when the account changes
   const top = document.getElementById('top'); if (!top) return;
   const me = mode === 'account' ? acct : null, label = me ? me.name : 'Guest';
-  const b = h('button', { id: 'acct-chip', type: 'button', class: 'dz', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', title: me ? 'Your account: ' + me.name : 'You are a guest: nothing you make is saved' }, avatar(me, 22), h('span', { class: 'acct-name' }, label));
+  const b = h('button', { id: 'acct-chip', type: 'button', class: 'dz', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', title: me ? 'Your account: ' + me.name : 'You are a guest: nothing you make is saved' }, avatar(me, 22), h('span', { class: 'acct-name', style: ncs(me) }, label));
   const card = h('div', { id: 'acct-card', hidden: true, role: 'dialog', 'aria-label': 'Account' });
-  card.append(me ? [h('div', { class: 'acct-cl' }, 'Status (only you see this)'), statusBox('acct-status')] : null, plated(me, h('div', { class: 'acct-me' }, avatar(me, 48), h('div', {}, h('b', {}, label), h('small', {}, me ? 'Your projects and library are private to this account.' : 'Nothing you make as a guest is saved.')))),
+  card.append(me ? [h('div', { class: 'acct-cl' }, 'Status (only you see this)'), statusBox('acct-status')] : null, plated(me, h('div', { class: 'acct-me' }, avatar(me, 48), h('div', {}, h('b', { style: ncs(me) }, label), h('small', {}, me ? 'Your projects and library are private to this account.' : 'Nothing you make as a guest is saved.')))),
     h('div', { class: 'acct-btns' }, h('button', { type: 'button', onclick: leave }, 'Switch account'), me ? h('button', { type: 'button', onclick: () => { card.hidden = true; editCurrent(); } }, 'Edit account') : null, me ? h('button', { type: 'button', id: 'acct-settings', onclick: () => { card.hidden = true; if (window.SMA_SETTINGS) window.SMA_SETTINGS.open(); } }, 'Settings') : null));
   const toggle = v => { card.hidden = !v; b.setAttribute('aria-expanded', String(v)); };
   b.onclick = ev => { ev.stopPropagation(); toggle(card.hidden); }; document.addEventListener('click', ev => { if (!card.hidden && !card.contains(ev.target) && ev.target !== b) toggle(false); }); document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !card.hidden) toggle(false); });
   top.append(b); document.body.append(card);
   // the same status above the profile on the Home screen
-  const hero = document.querySelector('.home-hero'); if (hero) { const home = h('div', { id: 'h-acct' }, me && me.deco && me.deco.banner ? h('div', { class: 'h-banner', style: `background-image:url("${me.deco.banner}")` }) : null, me ? statusBox('h-status') : null, plated(me, h('div', { class: 'h-acct-row' }, avatar(me, 40), h('b', {}, label), h('small', {}, me ? '' : 'guest: nothing is saved'))), h('button', { type: 'button', class: 'link', onclick: leave }, 'switch account')); hero.prepend(home); }
+  const hero = document.querySelector('.home-hero'); if (hero) { const home = h('div', { id: 'h-acct' }, me && me.deco && me.deco.banner ? h('div', { class: 'h-banner', style: `background-image:url("${me.deco.banner}")` }) : null, me ? statusBox('h-status') : null, plated(me, h('div', { class: 'h-acct-row' }, avatar(me, 40), h('b', { style: ncs(me) }, label), h('small', {}, me ? '' : 'guest: nothing is saved'))), h('button', { type: 'button', class: 'link', onclick: leave }, 'switch account')); hero.prepend(home); }
 }
 const refreshUI = () => { if (mode === 'account') chip(); };
 // use a decoration made in the Profile decorations tool on this account (called from src/decoexport.js)
@@ -165,7 +166,7 @@ const start = () => { document.documentElement.dataset.account = mode; if (mode 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 window.SMA_ACCOUNTS = { setDeco, deco: () => ({ ...((acct && acct.deco) || {}) }), mode: () => mode, current: () => (acct ? { id: acct.id, name: acct.name } : null), namespace: () => NS, lock: () => (acct && acct.lock ? acct.lock.type : 'none'), list: () => list.map(a => ({ id: a.id, name: a.name })), leave };
 // what src/vault.js and src/acctsettings.js need (not for other scripts)
-window.SMA_ACCOUNTS_INT = { h, avatar, plated, editCurrent, removeAccount: () => acct && removeAccount(acct), DECO_KINDS, DECO_CAP, cleanLock,
+window.SMA_ACCOUNTS_INT = { ncs, h, avatar, plated, editCurrent, removeAccount: () => acct && removeAccount(acct), DECO_KINDS, DECO_CAP, cleanLock,
   me: () => (mode === 'account' ? acct : null),
   update(patch) { fresh(); const a = acct && list.find(x => x.id === acct.id); if (!a) return false; const before = { ...a }; Object.assign(a, patch); if (!save()) { Object.assign(a, before); return false; } acct = a; return true; },
   refresh: () => refreshUI() };

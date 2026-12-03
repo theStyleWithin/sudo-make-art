@@ -128,10 +128,18 @@ function decorations(body) {
 }
 
 // ---------- Account ----------
+function nameColour(me) {
+  const cur = () => I.me() && I.me().nameColor || '', msg = h('small', { class: 'set-msg', role: 'status' });
+  const pick = h('input', { type: 'color', value: cur() || '#ffffff', 'aria-label': 'Display name colour' });
+  const apply = v => { if (!I.update({ nameColor: v })) { msg.textContent = 'Could not save it (storage is full).'; return; } msg.textContent = v ? 'Name colour saved for this account only.' : 'Back to the normal colour.'; document.querySelectorAll('.acct-name,#acct-card .acct-me b,#h-acct b,.set-body .acct-me b').forEach(e => { e.style.color = v; }); };
+  pick.oninput = () => apply(pick.value);
+  return h('div', { class: 'set-f' }, h('span', {}, 'Display name colour'), h('div', { class: 'acct-btns' }, pick, h('button', { type: 'button', onclick: () => { pick.value = '#ffffff'; apply(''); } }, 'Reset')), h('small', {}, 'Only for this account. It is never shared or exported.'), msg);
+}
 function account(body) {
   const me = I.me();
-  body.append(I.plated(me, h('div', { class: 'acct-me' }, I.avatar(me, 56), h('div', {}, h('b', {}, me.name), h('small', {}, 'Created ' + (me.created ? new Date(me.created).toLocaleDateString() : 'before accounts existed') + '. Everything here stays on this computer.')))),
+  body.append(I.plated(me, h('div', { class: 'acct-me' }, I.avatar(me, 56), h('div', {}, h('b', { style: I.ncs(me) }, me.name), h('small', {}, 'Created ' + (me.created ? new Date(me.created).toLocaleDateString() : 'before accounts existed') + '. Everything here stays on this computer.')))),
     h('div', { class: 'acct-btns' }, h('button', { type: 'button', onclick: () => { close(); I.editCurrent(); } }, 'Edit name, picture and colour'), h('button', { type: 'button', onclick: () => { close(); window.SMA_ACCOUNTS.leave(); } }, 'Switch account'), h('button', { type: 'button', class: 'danger', onclick: () => { close(); I.removeAccount(); } }, 'Remove this account…')),
+    nameColour(me),
     h('p', { class: 'acct-hint left' }, 'Each account has its own projects, library, folders and settings. Removing an account deletes all of them from this computer.'));
 }
 
