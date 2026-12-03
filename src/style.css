@@ -730,6 +730,7 @@ body.chara-mode main,body.chara-mode footer,body.chara-mode #pages,body.chara-mo
   .appsw-wrap{position:static}
   #appmenu{position:fixed;left:8px;right:8px;top:56px;bottom:12px;min-width:0;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px;gap:6px;border-radius:14px;box-shadow:0 0 0 100vmax #0008,0 12px 32px #000a;z-index:200}
   .app-item{min-height:60px;padding:12px 14px;font-size:17px;align-items:center}
-  .app-item small{font-size:13px}
+  .app-item{min-width:0;grid-template-columns:minmax(0,1fr) auto}
+  .app-item small{font-size:13px;white-space:normal;overflow-wrap:anywhere}
   .app-item .app-tag{font-size:11px}
 }
