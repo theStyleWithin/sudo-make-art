@@ -10,7 +10,7 @@
 <body>
 <header id="top">
   <span class="appsw-wrap"><button id="appsw" class="logo" aria-haspopup="menu" aria-expanded="false" title="Switch app"><img class="applogo" src="build/icon.png" alt="" width="20" height="20"><span id="appname">Sudo Make Art</span> <i>▾</i></button><div id="appmenu" role="menu" hidden></div></span>
-  <span class="modes"><button id="mode-home" class="on">Home</button><button id="mode-design">Design</button><button id="mode-video">Video</button><button id="mode-convert" hidden>Convert</button><button id="mode-vconvert" hidden>Convert videos</button><button id="mode-vtrim" hidden>Trim video</button><button id="mode-live" hidden>Live</button></span>
+  <span class="modes"><button id="mode-home" class="on">Home</button><button id="mode-design">Design</button><button id="mode-video">Video</button><button id="mode-convert" hidden>Convert</button><button id="mode-vconvert" hidden>Convert videos</button><button id="mode-vtrim" hidden>Trim video</button><button id="mode-atrim">Trim audio</button><button id="mode-live" hidden>Live</button></span>
   <input id="docname" class="nm" placeholder="Untitled" maxlength="120">
   <button class="dz" id="new">+ New design</button>
   <select class="dz" id="size" title="Resize page"></select>
@@ -329,7 +329,7 @@
 </section>
 <section id="home">
   <div class="home-hero"><h1>Let’s make some art</h1><input id="h-search" placeholder="Search your projects"></div>
-  <div class="home-actions"><button id="h-new" class="pri">+ New design</button><button id="h-newvideo">+ New video</button><button id="h-open">Open a file…</button><button id="h-convert" hidden>Convert images</button><button id="h-vconvert" hidden>Convert videos</button><button id="h-vtrim" hidden>Trim a video</button><button id="h-steam" hidden>Add to Steam</button><button id="h-antisocial" hidden>Import to Anti-Social</button><button id="h-folder">Open projects folder</button></div>
+  <div class="home-actions"><button id="h-new" class="pri">+ New design</button><button id="h-newvideo">+ New video</button><button id="h-open">Open a file…</button><button id="h-convert" hidden>Convert images</button><button id="h-vconvert" hidden>Convert videos</button><button id="h-atrim">Trim audio</button><button id="h-vtrim" hidden>Trim a video</button><button id="h-steam" hidden>Add to Steam</button><button id="h-antisocial" hidden>Import to Anti-Social</button><button id="h-folder">Open projects folder</button></div>
   <div class="home-bar"><h2>Recents</h2><select id="h-type"><option value="">All</option><option value="design">Designs</option><option value="video">Videos</option><option value="pixel">Pixel art</option><option value="tiles">Tilesets</option><option value="music">Songs</option><option value="game">Games</option><option value="manga">Manga</option><option value="vn">Visual novels</option><option value="tcg">Card decks</option><option value="write">Documents</option><option value="avatar">Avatars</option><option value="chara">Character cards</option></select></div>
   <div id="h-grid"></div>
 </section>
@@ -363,6 +363,15 @@
     <div id="vt-opts"><label class="cv-chk"><input type="radio" name="vt-mode" value="lossless" checked> <b>Lossless</b> (fast, no re-encoding, no quality lost)</label><label class="cv-chk"><input type="radio" name="vt-mode" value="exact"> <b>Exact</b> (re-encodes to cut on the exact frame; slower)</label><label class="cv-chk"><input id="vt-mute" type="checkbox"> Remove the sound</label><label class="cv-chk" title="Location, device, dates, titles and chapters are left out of the saved clip"><input id="vt-meta" data-meta type="checkbox"> Remove metadata</label><p id="vt-hint" class="hint"></p></div>
   </div>
   <div id="vt-foot"><progress id="vt-prog" max="100" value="0"></progress><span id="vt-stat">Open a video to begin.</span><button id="vt-reveal" hidden>Show in folder</button><button id="vt-go" class="pri" disabled>Trim…</button><button id="vt-cancel" hidden>Cancel</button></div>
+</section>
+<section id="atrimview">
+  <div id="at-bar"><button id="at-open" class="pri">Open a sound…</button><input id="at-file" type="file" accept="audio/*,.mp3,.wav,.ogg,.oga,.flac,.m4a,.aac,.opus,.weba" hidden><span id="at-name"></span><span class="sp"></span><span id="at-info" class="hint"></span></div>
+  <div id="at-main">
+    <div id="at-wave"><canvas id="at-cv"></canvas><div id="at-empty">Open a sound, or drop one here.<br><small>Drag over the wave to choose the part to keep, then save just that part. Everything happens on this computer.</small></div></div>
+    <div id="at-ctl"><button id="at-play" title="Play the chosen part (Space)">▶ Play</button><button id="at-stop" title="Stop">■</button><button id="at-setstart" title="Start the clip at the playhead (S)">[ Start here</button><button id="at-setend" title="End the clip at the playhead (E)">End here ]</button><button id="at-all" title="Keep the whole sound">Select all</button><span class="sp"></span><span id="at-time">0:00.000 / 0:00.000</span></div>
+    <div id="at-sel"><label>Start <input id="at-start" type="text" value="0:00.000" spellcheck="false"></label><label>End <input id="at-end" type="text" value="0:00.000" spellcheck="false"></label><span id="at-len">Clip length 0:00.000</span><label>Fade in <input id="at-fin" type="number" min="0" max="30" step="0.1" value="0"> s</label><label>Fade out <input id="at-fout" type="number" min="0" max="30" step="0.1" value="0"> s</label></div>
+  </div>
+  <div id="at-foot"><label>Save as <select id="at-fmt"><option value="wav">WAV (lossless)</option><option value="mp3" data-ff>MP3</option><option value="ogg" data-ff>OGG</option><option value="flac" data-ff>FLAC</option><option value="m4a" data-ff>M4A</option></select></label><button id="at-save" class="pri" disabled>Save the clip</button><button id="at-asset" disabled title="Keep a trimmed copy in your library (Assets on Home, Sources, Media in Video)">Add to library</button><span id="at-stat">Open a sound to begin.</span></div>
 </section>
 <section id="vconvertview">
   <div class="cv-main">
@@ -555,6 +564,7 @@
 <script src="src/convert.js"></script>
 <script src="src/vconvert.js"></script>
 <script src="src/vtrim.js"></script>
+<script src="src/atrim.js"></script>
 <script src="src/live.js"></script>
 <script src="src/profile.js"></script>
 <script src="src/steam.js"></script>

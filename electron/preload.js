@@ -79,6 +79,7 @@ contextBridge.exposeInMainWorld('sma', {
     stop: () => ipcRenderer.invoke('live:stop'),
     onStatus: cb => on('live:status', cb),
   },
+  atrim: { encode: (bytes, fmt) => ipcRenderer.invoke('atrim:encode', bytes, fmt) },
   vtrim: {
     pick: () => ipcRenderer.invoke('vtrim:pick'),
     open: p => ipcRenderer.invoke('vtrim:open', p),

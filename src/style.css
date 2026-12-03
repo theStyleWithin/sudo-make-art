@@ -65,7 +65,7 @@ main{flex:1;display:flex;min-height:0}
 body.video-mode #videoview{display:flex}
 body.video-mode main,body.video-mode footer,body.video-mode .dz,body.home-mode .dz,body.home-mode .nm{display:none}
 body.home-mode main,body.home-mode footer,body.home-mode #pages{display:none}
-body.convert-mode main,body.convert-mode footer,body.convert-mode #pages,body.convert-mode #videoview,body.convert-mode .dz,body.convert-mode .nm,body.live-mode main,body.live-mode footer,body.live-mode #pages,body.live-mode #videoview,body.live-mode .dz,body.live-mode .nm,body.vtrim-mode main,body.vtrim-mode footer,body.vtrim-mode #pages,body.vtrim-mode #videoview,body.vtrim-mode .dz,body.vtrim-mode .nm,body.vconvert-mode main,body.vconvert-mode footer,body.vconvert-mode #pages,body.vconvert-mode #videoview,body.vconvert-mode .dz,body.vconvert-mode .nm{display:none}
+body.convert-mode main,body.convert-mode footer,body.convert-mode #pages,body.convert-mode #videoview,body.convert-mode .dz,body.convert-mode .nm,body.live-mode main,body.live-mode footer,body.live-mode #pages,body.live-mode #videoview,body.live-mode .dz,body.live-mode .nm,body.atrim-mode main,body.atrim-mode footer,body.atrim-mode #pages,body.atrim-mode #videoview,body.atrim-mode .dz,body.atrim-mode .nm,body.vtrim-mode main,body.vtrim-mode footer,body.vtrim-mode #pages,body.vtrim-mode #videoview,body.vtrim-mode .dz,body.vtrim-mode .nm,body.vconvert-mode main,body.vconvert-mode footer,body.vconvert-mode #pages,body.vconvert-mode #videoview,body.vconvert-mode .dz,body.vconvert-mode .nm{display:none}
 body.convert-mode #convertview{display:flex}
 body.pixels-mode #pixview{display:flex}
 body.tiles-mode #tilesview{display:flex}
@@ -76,7 +76,7 @@ body.vn-mode #vnview{display:flex}
 body.tcg-mode #tcgview{display:flex}
 body.write-mode #writeview{display:flex}
 body.vconvert-mode #vconvertview{display:flex}
-body.vtrim-mode #vtrimview{display:flex}
+body.vtrim-mode #vtrimview{display:flex}body.atrim-mode #atrimview{display:flex}
 body.live-mode #liveview{display:flex}
 .v-top{display:flex;gap:6px;align-items:center;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
 #v-time{font-variant-numeric:tabular-nums;min-width:120px}
@@ -741,3 +741,15 @@ body.rsz-drag{cursor:col-resize;user-select:none}body.rsz-drag *{cursor:col-resi
 #tg-qdlg .tg-row{display:flex;gap:8px;align-items:center;margin-top:10px}.tg-qlist{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;margin-top:8px}
 .tg-qrow{border:1px solid #3a3d4d;border-radius:8px;padding:8px 10px;background:#1b1d27}.tg-qtxt{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,monospace;max-height:110px;overflow:hidden}
 .tg-qbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}.tg-qbar small{opacity:.6;margin-right:auto}
+
+/* Trim audio */
+#atrimview{display:none;flex:1;flex-direction:column;min-height:0}
+#at-bar{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}#at-name{font-weight:600}
+#at-main{flex:1;display:flex;flex-direction:column;gap:10px;padding:12px;min-height:0}
+#at-wave{position:relative;flex:1;min-height:180px;background:#14151a;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#at-cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#at-empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;opacity:.65;pointer-events:none}
+#at-wave.drop{outline:2px dashed var(--acc);outline-offset:-6px}
+#at-ctl,#at-sel{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#at-sel label{display:flex;gap:4px;align-items:center}#at-sel input[type=text]{width:96px;font-family:ui-monospace,monospace}#at-sel input[type=number]{width:64px}
+#at-time,#at-len{font:12px ui-monospace,monospace;opacity:.8}
+#at-foot{display:flex;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);background:var(--panel);flex-wrap:wrap}#at-stat{opacity:.75;font-size:12px}

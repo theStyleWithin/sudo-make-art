@@ -586,7 +586,7 @@ document.addEventListener('paste', e => {
   const files = [...(e.clipboardData?.files || [])], typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if (files.length) ingest(files, true); else if (!typing && isDesign()) pasteEl(); // Ctrl+V pastes the element you copied
 });
-const isDesign = () => !/(video|home|convert|vconvert|vtrim|live|pixels|tiles|music|games|manga|vn|tcg|write|avatar|vtuber|chara)-mode/.test(document.body.className);
+const isDesign = () => !/(video|home|convert|vconvert|vtrim|atrim|live|pixels|tiles|music|games|manga|vn|tcg|write|avatar|vtuber|chara)-mode/.test(document.body.className);
 
 // ---------- new design dialog ----------
 const dlg = $('#newdlg');
@@ -771,8 +771,8 @@ document.addEventListener('keydown', ev => {
 
 // ---------- home / design / video mode ----------
 function setMode(m) {
-  document.body.classList.toggle('video-mode', m === 'video'); document.body.classList.toggle('home-mode', m === 'home'); document.body.classList.toggle('convert-mode', m === 'convert'); document.body.classList.toggle('vconvert-mode', m === 'vconvert'); document.body.classList.toggle('vtrim-mode', m === 'vtrim'); document.body.classList.toggle('live-mode', m === 'live'); document.body.classList.toggle('pixels-mode', m === 'pixels'); document.body.classList.toggle('tiles-mode', m === 'tiles'); document.body.classList.toggle('music-mode', m === 'music'); document.body.classList.toggle('games-mode', m === 'games'); document.body.classList.toggle('manga-mode', m === 'manga'); document.body.classList.toggle('vn-mode', m === 'vn'); document.body.classList.toggle('tcg-mode', m === 'tcg'); document.body.classList.toggle('write-mode', m === 'write'); document.body.classList.toggle('avatar-mode', m === 'avatar'); document.body.classList.toggle('chara-mode', m === 'chara'); document.body.classList.toggle('vtuber-mode', m === 'vtuber');
-  ['home', 'design', 'video', 'convert', 'vconvert', 'vtrim', 'live'].forEach(k => $('#mode-' + k)?.classList.toggle('on', k === m));
+  document.body.classList.toggle('video-mode', m === 'video'); document.body.classList.toggle('home-mode', m === 'home'); document.body.classList.toggle('convert-mode', m === 'convert'); document.body.classList.toggle('vconvert-mode', m === 'vconvert'); document.body.classList.toggle('vtrim-mode', m === 'vtrim'); document.body.classList.toggle('atrim-mode', m === 'atrim'); document.body.classList.toggle('live-mode', m === 'live'); document.body.classList.toggle('pixels-mode', m === 'pixels'); document.body.classList.toggle('tiles-mode', m === 'tiles'); document.body.classList.toggle('music-mode', m === 'music'); document.body.classList.toggle('games-mode', m === 'games'); document.body.classList.toggle('manga-mode', m === 'manga'); document.body.classList.toggle('vn-mode', m === 'vn'); document.body.classList.toggle('tcg-mode', m === 'tcg'); document.body.classList.toggle('write-mode', m === 'write'); document.body.classList.toggle('avatar-mode', m === 'avatar'); document.body.classList.toggle('chara-mode', m === 'chara'); document.body.classList.toggle('vtuber-mode', m === 'vtuber');
+  ['home', 'design', 'video', 'convert', 'vconvert', 'vtrim', 'atrim', 'live'].forEach(k => $('#mode-' + k)?.classList.toggle('on', k === m));
   if (m !== 'video') window.SMA_video?.hide();
   if (m !== 'pixels') window.SMA_pixels?.hide(); else window.SMA_pixels?.show();
   if (m === 'tiles') window.SMA_tiles?.show();
@@ -789,7 +789,7 @@ function setMode(m) {
 }
 $('#mode-home').onclick = () => setMode('home'); $('#mode-design').onclick = () => setMode('design'); $('#mode-video').onclick = () => setMode('video');
 $('#mode-convert').onclick = () => setMode('convert');
-$('#mode-vconvert').onclick = () => setMode('vconvert'); $('#mode-vtrim').onclick = () => setMode('vtrim'); $('#mode-live').onclick = () => setMode('live');
+$('#mode-vconvert').onclick = () => setMode('vconvert'); $('#mode-vtrim').onclick = () => setMode('vtrim'); $('#mode-atrim').onclick = () => setMode('atrim'); $('#mode-live').onclick = () => setMode('live');
 async function designThumb() {
   const xml = cleanSVG();
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml); });
