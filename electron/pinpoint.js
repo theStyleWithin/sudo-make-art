@@ -21,9 +21,7 @@ async function start(sender, opts) {
     let img;
     if (process.env.SMA_PINPOINT_IMAGE) img = nativeImage.createFromPath(process.env.SMA_PINPOINT_IMAGE); // for tests
     else {
-      const w = Math.round(disp.size.width * disp.scaleFactor), h = Math.round(disp.size.height * disp.scaleFactor);
-      const list = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: w, height: h } });
-      const src = list.find(s => s.display_id === String(disp.id)) || list[0]; img = src && src.thumbnail;
+      img = await screenPicture(disp);
     }
     if (!img || img.isEmpty()) throw new Error('Could not take a picture of the screen. On Wayland your system may need to allow it.');
     const out = await overlay(disp, img, textMode);
@@ -38,6 +36,31 @@ async function start(sender, opts) {
   } finally { active = null; if (parent && !parent.isDestroyed() && wasVisible) { parent.show(); parent.focus(); } }
 }
 
+
+// A picture of one screen. On Wayland, Electron's own capture goes through the desktop's "share your screen" window (on KDE it lists only the
+// screens and asks every time, and it can crash the app), so there the desktop's own screenshot tool is used first: it needs no picker.
+const { execFile } = require('child_process');
+const onWayland = () => process.platform === 'linux' && (process.env.XDG_SESSION_TYPE === 'wayland' || !!process.env.WAYLAND_DISPLAY);
+function runTool(cmd, args) { return new Promise(res => { try { execFile(cmd, args, { timeout: 15000 }, err => res(!err)); } catch (e) { res(false); } }); }
+async function nativeShot(disp) {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'sma-shot-')), f = path.join(dir, 'screen.png'), many = screen.getAllDisplays().length > 1;
+  try {
+    const tools = [['spectacle', ['-b', '-n', ...(many ? ['-m'] : ['-f']), '-o', f]], ['grim', many ? ['-g', `${disp.bounds.x},${disp.bounds.y} ${disp.bounds.width}x${disp.bounds.height}`, f] : [f]], ['gnome-screenshot', ['-f', f]]];
+    for (const [cmd, args] of tools) {
+      if (!(await runTool(cmd, args)) || !fs.existsSync(f)) continue;
+      const img = nativeImage.createFromPath(f); if (img.isEmpty()) continue;
+      const s = img.getSize(), want = disp.size.width / disp.size.height; if (Math.abs(s.width / s.height - want) > 0.05) continue; // not the screen we wanted (several screens): use the other way
+      return img;
+    }
+    return null;
+  } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* temp folder, harmless */ } }
+}
+async function screenPicture(disp) {
+  if (onWayland()) { const img = await nativeShot(disp); if (img) return img; }
+  const w = Math.round(disp.size.width * disp.scaleFactor), h = Math.round(disp.size.height * disp.scaleFactor);
+  const list = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: w, height: h } });
+  const src = list.find(s => s.display_id === String(disp.id)) || list[0]; return src && src.thumbnail;
+}
 function overlay(disp, img, textMode) {
   return new Promise(resolve => {
     const b = disp.bounds;
@@ -59,8 +82,7 @@ async function desktopShot(sender, hideFn, showFn) {
   const parent = sender ? BrowserWindow.fromWebContents(sender) : BrowserWindow.getAllWindows()[0], disp = parent && !parent.isDestroyed() ? screen.getDisplayMatching(parent.getBounds()) : screen.getPrimaryDisplay();
   const wasShown = parent && !parent.isDestroyed() && parent.isVisible() && !parent.isMinimized(); if (wasShown) { (hideFn || (() => parent.hide()))(); await wait(450); }
   try {
-    const w = Math.round(disp.size.width * disp.scaleFactor), h = Math.round(disp.size.height * disp.scaleFactor);
-    const list = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: w, height: h } }), src = list.find(s => s.display_id === String(disp.id)) || list[0], img = src && src.thumbnail;
+    const img = await screenPicture(disp);
     if (!img || img.isEmpty()) throw new Error('Could not take a picture of the screen. On Wayland your system may need to allow it.');
     return { path: writePng(img.toPNG(), 'Screen') };
   } finally { if (wasShown && parent && !parent.isDestroyed()) (showFn || (() => { parent.show(); }))(); }
@@ -69,4 +91,4 @@ function register() {
   ipcMain.handle('pinpoint:start', (e, opts) => start(e.sender, opts));
   ipcMain.handle('pinpoint:save', (e, dataUrl, prefix) => { const m = /^data:image\/png;base64,(.+)$/.exec(String(dataUrl || '')); if (!m || m[1].length > 80e6) throw new Error('No picture to save.'); return { path: writePng(Buffer.from(m[1], 'base64'), /^[A-Za-z]{2,12}$/.test(prefix) ? prefix : 'Picture') }; });
 }
-module.exports = { register, start, desktopShot, writePng };
+module.exports = { register, start, desktopShot, writePng, screenPicture };
