@@ -95,6 +95,22 @@ function renderImgBar() { imgbar.textContent = ''; if (!selImg) return; const w 
 paper.addEventListener('click', e => { selectImage(e.target.tagName === 'IMG' ? e.target : null); });
 // paste and drop
 paper.addEventListener('paste', async e => { const cd = e.clipboardData; if (!cd) return; const files = [...cd.files].filter(f => /^image\//.test(f.type)); if (files.length) { e.preventDefault(); await insertPictures(files); return; } const html = cd.getData('text/html'); e.preventDefault(); if (html) document.execCommand('insertHTML', false, F.sanitize(html)); else document.execCommand('insertText', false, cd.getData('text/plain')); later(); touch(); });
+// right-click menu: cut, copy, paste, delete, select all, undo, and Grab text
+paper.addEventListener('mousedown', e => { if (e.button === 2 && e.target.tagName !== 'IMG') { const s = getSelection(); if (!s.isCollapsed) e.preventDefault(); } }); // keep the selection you right-click
+paper.addEventListener('contextmenu', e => {
+  if (!window.SMA_CTX) return; e.preventDefault();
+  const img = e.target.tagName === 'IMG' ? e.target : null; if (img) selectImage(img);
+  else if (getSelection().isCollapsed) { const r = document.caretRangeFromPoint && document.caretRangeFromPoint(e.clientX, e.clientY); if (r) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); } }
+  paper.focus(); const has = !!getSelection().toString() || !!img;
+  const items = [{ label: 'Undo', hint: 'Ctrl+Z', fn: () => exec('undo') }, { label: 'Redo', hint: 'Ctrl+Shift+Z', fn: () => exec('redo') }, 'sep',
+    { label: 'Cut', hint: 'Ctrl+X', disabled: !has, fn: () => exec('cut') }, { label: 'Copy', hint: 'Ctrl+C', disabled: !has, fn: () => { paper.focus(); document.execCommand('copy'); } },
+    { label: 'Paste', hint: 'Ctrl+V', fn: () => exec('paste') },
+    { label: 'Paste as plain text', hint: 'Ctrl+Shift+V', fn: async () => { try { const tx = await navigator.clipboard.readText(); if (tx) exec('insertText', tx); } catch (_) { say('Could not read the clipboard.'); } } },
+    { label: 'Delete', hint: 'Del', danger: true, disabled: !has, fn: () => exec('delete') }, 'sep',
+    { label: 'Select all', hint: 'Ctrl+A', fn: () => { paper.focus(); document.execCommand('selectAll'); } }];
+  if (window.SMA_textgrab) items.push('sep', { label: 'Grab text from the screen', fn: () => window.SMA_textgrab.grab({ target: 'here' }) });
+  SMA_CTX.show(e.clientX, e.clientY, items);
+});
 const DOCS = /\.(docx|odt|txt|md|markdown|html?)$/i;
 $('#writeview').addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
 $('#writeview').addEventListener('drop', async e => { const fs = [...e.dataTransfer.files]; if (!fs.length) return; e.preventDefault(); const pics = fs.filter(f => /^image\//.test(f.type)), doc = fs.find(f => DOCS.test(f.name)); if (pics.length) { const r = document.caretRangeFromPoint && document.caretRangeFromPoint(e.clientX, e.clientY); if (r && paper.contains(r.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); } await insertPictures(pics); } else if (doc) await importFile(doc); });
