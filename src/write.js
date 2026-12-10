@@ -160,6 +160,7 @@ $('#wr-set').onclick = () => { const b = $('#wr-setbody'); b.textContent = ''; c
 $('#wr-setok').onclick = e => { e.preventDefault(); $('#wr-setdlg').close(); };
 $('#wr-theme').onchange = e => { S.theme = e.target.value; applySettings(); touch(); }; $('#wr-zoom').onchange = e => { zoomMode = e.target.value; fitZoom(); };
 $('#wr-goal').onchange = e => { S.goal = Math.round(numv(e.target.value, 0, 10000000, 0)); refresh(); touch(); };
+if (innerWidth <= 820) $('#wr-outline').hidden = true; // on a phone the outline opens over the page when asked, instead of taking half the screen
 $('#wr-outlinebtn').onclick = () => { $('#wr-outline').hidden = !$('#wr-outline').hidden; fitZoom(); };
 $('#wr-focus').onclick = () => { document.body.classList.add('wr-focus'); fitZoom(); paper.focus(); say(''); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('wr-focus')) { document.body.classList.remove('wr-focus'); fitZoom(); } });
