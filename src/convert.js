@@ -90,7 +90,7 @@ $('#cv-go').onclick = async () => {
   const ds = $('#cv-ds').value;
   const spec = { format: f, quality: +$('#cv-quality').value, effort: +$('#cv-effort').value, lossless: $('#cv-lossless').checked && !$('#cv-lossrow').hidden, transcode: $('#cv-transcode').checked,
     downscale: { mode: ds, value: +$('#cv-ds1').value, value2: +$('#cv-ds2').value }, outDir, conflict: $('#cv-conflict').value, keepTimes: $('#cv-times').checked, stripMeta: $('#cv-meta').checked, deleteOriginal: $('#cv-delete').checked,
-    pixel: { size: +$('#cv-pxsize').value, colors: +$('#cv-pxcolors').value, dither: $('#cv-pxdither').checked, keepSize: $('#cv-pxkeep').checked },
+    pixel: { emoji: +$('#cv-pxemoji').value, size: +$('#cv-pxsize').value, colors: +$('#cv-pxcolors').value, dither: $('#cv-pxdither').checked, keepSize: $('#cv-pxkeep').checked },
     threads: +$('#cv-threads').value, items: todo.map(i => ({ id: i.id, path: i.path, rel: i.rel })) };
   running = true; started = Date.now(); let finished = 0; const total = todo.length; $('#cv-go').hidden = true; $('#cv-cancel').hidden = false; $('#cv-prog').max = total; $('#cv-prog').value = 0; sync();
   offs.forEach(o => o()); offs.length = 0;
