@@ -14,10 +14,10 @@ function langDir() { return unpacked(path.join(path.dirname(require.resolve('@te
 function proc() {
   if (child && child.connected) return child;
   const { fork } = require('child_process'), pre = unpacked(path.join(__dirname, 'ocr-pre.js'));
-  child = fork(unpacked(path.join(__dirname, 'ocr-child.js')), [], { execPath: process.execPath, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: `--require "${pre}"` }, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
-  const me = child;
+  child = fork(unpacked(path.join(__dirname, 'ocr-child.js')), [], { execPath: process.execPath, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: `--require "${pre}"` }, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
+  const me = child; let tail = ''; me.stderr.on('data', d => { tail = (tail + d).slice(-600); });
   me.on('message', m => { const w = waiting.get(m.id); if (!w) return; waiting.delete(m.id); m.error ? w.rej(new Error(m.error)) : w.res(m); });
-  me.on('exit', () => { if (child === me) child = null; for (const [id, w] of waiting) { waiting.delete(id); w.rej(new Error('The text reader stopped. Try again.')); } });
+  me.on('exit', () => { if (child === me) child = null; for (const [id, w] of waiting) { waiting.delete(id); w.rej(new Error('The text reader stopped. Try again.' + (tail ? ' (' + (tail.trim().split('\n').filter(Boolean).slice(-2).join(' ').slice(0, 200)) + ')' : ''))); } });
   return me;
 }
 function ask(png) {
