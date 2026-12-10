@@ -137,9 +137,11 @@ async function encode(file, inExt, spec, job, tmp, out) {
     case 'png': await ffFrom(['-c:v', 'png', '-compression_level', String(effort), '-pred', 'mixed'], []); return;
     case 'pixels': { // pixel art: shrink to a grid of big pixels, limit the colours, and (optionally) blow it back up to the original size without smoothing
       const B = spec.pixel.size, C = spec.pixel.colors, dith = spec.pixel.dither ? 'bayer:bayer_scale=3' : 'none';
-      const g = [`format=rgba`, `scale='max(1,trunc(iw/${B}))':'max(1,trunc(ih/${B}))':flags=area`];
+      const E = spec.pixel.emoji; // an emoji size fits the picture in an E x E square (see-through edges) before the pixel grid is made
+      const g = [`format=rgba`]; if (E) g.push(`scale=${E}:${E}:force_original_aspect_ratio=decrease:flags=lanczos`, `pad=${E}:${E}:(ow-iw)/2:(oh-ih)/2:color=black@0`);
+      g.push(`scale='max(1,trunc(iw/${B}))':'max(1,trunc(ih/${B}))':flags=area`);
       if (C) g.push(`split[a][b];[a]palettegen=max_colors=${C}:reserve_transparent=1:stats_mode=full[p];[b][p]paletteuse=dither=${dith}:alpha_threshold=128`);
-      if (spec.pixel.keepSize) g.push(`format=rgba`, `scale='iw*${B}':'ih*${B}':flags=neighbor`); // back to plain colours first, or the scaler would dither a palette picture a second time
+      if (spec.pixel.keepSize) g.push(`format=rgba`, E ? `scale=${E}:${E}:flags=neighbor` : `scale='iw*${B}':'ih*${B}':flags=neighbor`); // back to plain colours first, or the scaler would dither a palette picture a second time
       await ffFrom(['-c:v', 'png', '-compression_level', '9', '-pred', 'mixed'], [g.join(',')]); return;
     }
     case 'avif': {
@@ -164,7 +166,7 @@ function validate(spec) {
   if (spec.outDir && !approvedOut.has(spec.outDir)) throw new Error('The output folder was not chosen through the app');
   if (!['skip', 'rename', 'overwrite'].includes(spec.conflict)) spec.conflict = 'rename';
   spec.threads = Math.round(clamp(spec.threads, 1, 32, 2)); spec.stripMeta = !!spec.stripMeta;
-  const px = spec.pixel || {}; spec.pixel = { size: Math.round(clamp(px.size, 2, 64, 8)), colors: [0, 4, 8, 16, 32, 64, 128, 256].includes(+px.colors) ? +px.colors : 0, dither: !!px.dither, keepSize: px.keepSize !== false };
+  const px = spec.pixel || {}; spec.pixel = { emoji: [28, 32, 48, 56, 64, 96, 112, 128, 256, 512].includes(+px.emoji) ? +px.emoji : 0, size: Math.round(clamp(px.size, 2, 64, 8)), colors: [0, 4, 8, 16, 32, 64, 128, 256].includes(+px.colors) ? +px.colors : 0, dither: !!px.dither, keepSize: px.keepSize !== false };
   return spec;
 }
 
