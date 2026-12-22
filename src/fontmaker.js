@@ -147,6 +147,7 @@ const closeAsk = () => { try { if ($('#mk-ask-never').checked) localStorage.setI
 $('#mk-ask-no').onclick = closeAsk;
 $('#mk-ask-yes').onclick = () => { closeAsk(); const n = Object.keys(st.slots).length; st.slots = {}; cache.clear(); for (const c of ALL) paintTile(c); changed(); setTimeout(() => say('Deleted ' + n + ' picture' + (n === 1 ? '' : 's') + '. Your saved font files are not touched.'), 450); };
 $('#mk-close').onclick = () => dlg.close();
+dlg.addEventListener('close', () => cache.clear()); // the traced-ink copies are big; they are rebuilt when it opens again
 $('#mk-grid').addEventListener('dragover', e => e.preventDefault());
 $('#mk-grid').addEventListener('drop', e => { e.preventDefault(); const files = [...e.dataTransfer.files].filter(f => f.type.startsWith('image/')); if (files.length) many(files); });
 function open() { if (!tiles.size) drawGrid(); sync(); $('#mk-prev').textContent = $('#mk-sample').value || ' '; if (!dlg.open) dlg.showModal(); rebuild(); }
