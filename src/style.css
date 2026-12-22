@@ -931,3 +931,8 @@ dialog.h-pick{background:var(--panel);color:var(--fg);border:1px solid var(--lin
 #vt-tl.empty::after{content:'Open a video to see its timeline here (click to choose one)';position:absolute;inset:0;display:grid;place-items:center;font-size:13px;opacity:.65}
 .vt-h::before{content:'';position:absolute;top:0;bottom:0;left:-8px;right:-8px}
 #vt-ruler{margin:0 14px}
+/* Trim video: the kept part is one stretchable box (slide it by the middle, resize it by the edges); outside it is cut */
+#vt-rng{position:absolute;top:-4px;bottom:-4px;box-sizing:border-box;border:2px solid var(--acc);border-radius:6px;background:rgba(139,92,246,.16);cursor:grab;display:flex;justify-content:center;align-items:flex-start;overflow:hidden}#vt-rng:active{cursor:grabbing}
+#vt-rlen{margin-top:4px;padding:1px 9px;border-radius:10px;background:var(--acc);color:#fff;font-size:11px;white-space:nowrap;pointer-events:none}#vt-rlen[hidden]{display:none}
+#vt-hs,#vt-he{margin-left:0;z-index:2}#vt-he{margin-left:-14px}#vt-hs{border-radius:6px 0 0 6px}#vt-he{border-radius:0 6px 6px 0}
+#vt-tl.empty #vt-rng{display:none}
