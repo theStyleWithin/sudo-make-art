@@ -39,6 +39,7 @@ st = st || {};
 if (st.scenes && !st.cols) st.cols = [{ id: uid(), name: 'Untitled', scenes: st.scenes, cur: st.cur || 0, sel: st.sel || null }]; delete st.scenes;
 st = Object.assign({ cols: [{ id: uid(), name: 'Untitled', scenes: [{ id: uid(), name: 'Scene 1', items: [] }], cur: 0, sel: null }], col: 0, set: {}, audio: [{ id: uid(), name: 'Mic/Aux', device: '', vol: 1, mute: false }], profiles: {}, trans: { type: 'cut', ms: 300 }, chbar: true, docks: { scenes: true, sources: true, mixer: true }, snap: { on: true, sens: 10, edge: true, other: true, center: false }, studio: false, music: { files: [], vol: 1, i: 0, shuffle: false, loop: 'all' } }, st);
 st.music = Object.assign({ files: [], vol: 1, i: 0, shuffle: false, loop: 'all' }, st.music);
+st.fs = [13, 15, 17].includes(+st.fs) ? +st.fs : 13;
 st.set = Object.assign({ res: '1280x720', fps: 30, vbr: 4500, abr: 160, encoder: 'x264', preset: 'veryfast', recFormat: 'mkv', alsoRecord: false }, st.set);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st, (k, v) => (k[0] === '_' || k === 'err' ? undefined : v))); } catch (e) {} };
 const colo = () => st.cols[Math.min(st.col, st.cols.length - 1)];
@@ -89,21 +90,27 @@ function closeInput(id) { const i = inputs.get(id); if (i) { if (i.stop) i.stop(
 const levelOf = an => { const b = new Uint8Array(an.fftSize); an.getByteTimeDomainData(b); let m = 0; for (const v of b) m = Math.max(m, Math.abs(v - 128)); return m / 128; };
 async function audioDevices(kind = 'audioinput') { try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch (e) {} return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === kind); }
 let allMuted = false;
+const dB = v => (v <= 0.0005 ? '-∞' : (20 * Math.log10(v)).toFixed(1)) + ' dB';
 function mixer() {
   const box = $('#lv-mixer'); box.textContent = '';
   const rows = [...st.audio.map(a => ({ a, name: a.name })), ...(music.el ? [{ name: 'Music' }] : [])];
   if (!rows.length) box.append(el('p', { className: 'hc-empty', textContent: 'No audio inputs. Use the + Source menu to add one.' }));
   rows.forEach(r => {
-    const row = el('div', { className: 'hc-ch' }), a = r.a, name = el('span', { className: 'hc-nm', textContent: r.name, title: a ? 'Double-click to rename' : '' });
+    const a = r.a, row = el('div', { className: 'hc-ch2' }), name = el('span', { className: 'hc-nm', textContent: r.name, title: r.name + (a ? ' (double-click to rename)' : '') }), db = el('span', { className: 'hc-db', textContent: '· ' + dB(a ? a.vol : st.music.vol) });
     const meter = el('div', { className: 'hc-meter' }); const bar = el('i'); meter.append(bar); (a || music)._bar = bar;
     const vol = el('input', { type: 'range', min: 0, max: 2, step: 0.01, value: a ? a.vol : st.music.vol, title: 'Volume' });
-    const mute = el('button', { innerHTML: (a ? a.mute : music.mute) ? ICON.speakerOff : ICON.speaker, title: 'Mute', className: 'hc-ib' });
+    const mute = el('button', { innerHTML: (a ? a.mute : music.mute) ? ICON.speakerOff : ICON.speaker, title: 'Mute', className: 'hc-ib' }), more = el('button', { textContent: '⋮', title: 'More', className: 'hc-ib' });
     if (a) {
       name.ondblclick = () => renameInline(name, a.name, v => { a.name = v; save(); mixer(); });
-      vol.oninput = () => { a.vol = +vol.value; const i = inputs.get(a.id); if (i && !a.mute) i.gain.gain.value = a.vol; save(); };
+      vol.oninput = () => { a.vol = +vol.value; db.textContent = '· ' + dB(a.vol); const i = inputs.get(a.id); if (i && !a.mute) i.gain.gain.value = a.vol; save(); };
       mute.onclick = () => { a.mute = !a.mute; const i = inputs.get(a.id); if (i) i.gain.gain.value = a.mute ? 0 : a.vol; save(); mixer(); };
-    } else { vol.oninput = () => { st.music.vol = +vol.value; if (music.gain && !music.mute) music.gain.gain.value = st.music.vol; save(); }; mute.onclick = () => { music.mute = !music.mute; if (music.gain) music.gain.gain.value = music.mute ? 0 : st.music.vol; mixer(); }; }
-    row.append(name, meter, vol, mute); if (a && a.err) row.append(el('small', { className: 'hc-bad', textContent: a.err })); box.append(row);
+      more.onclick = ev => { const b = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(b.left, b.bottom + 2, [{ label: 'Rename', fn: () => renameInline(name, a.name, v => { a.name = v; save(); mixer(); }) }, { label: 'Audio settings…', fn: () => settingsDialog('Audio') }, 'sep', { label: 'Remove', danger: true, fn: () => { closeInput(a.id); st.audio = st.audio.filter(x => x !== a); save(); mixer(); } }]); };
+    } else {
+      vol.oninput = () => { st.music.vol = +vol.value; db.textContent = '· ' + dB(st.music.vol); if (music.gain && !music.mute) music.gain.gain.value = st.music.vol; save(); };
+      mute.onclick = () => { music.mute = !music.mute; if (music.gain) music.gain.gain.value = music.mute ? 0 : st.music.vol; mixer(); };
+      more.onclick = ev => { const b = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(b.left, b.bottom + 2, [{ label: 'Show the Music Playlist', fn: () => { if (!visible('music')) toggleDock('music'); } }]); };
+    }
+    const l1 = el('div', { className: 'hc-l1' }), l3 = el('div', { className: 'hc-l3' }); l1.append(name, db); l3.append(vol, mute, more); row.append(l1, meter, l3); if (a && a.err) row.append(el('small', { className: 'hc-bad', textContent: a.err })); box.append(row);
   });
 }
 function renameInline(node, value, done) {
@@ -240,14 +247,14 @@ $('#hc-chmenu').onclick = ev => { const r = ev.target.getBoundingClientRect(); S
 $('#hc-chtoggle').onclick = () => { st.chbar = !st.chbar; save(); chbar(); };
 
 // ---------- dialogs (HopCast style: dark, title strip, buttons at the bottom) ----------
-function dlg({ title, body, buttons, wide }) {
+function dlg({ title, body, buttons, wide, strip, cancel, cls }) {
   if (document.visibilityState === 'hidden' && window.sma.tray) window.sma.tray.show(); // a question needs the window: bring it back from the tray
-  document.getElementById('hcdlg')?.remove(); const back = el('div', { id: 'hcdlg' }), box = el('div', { className: 'hc-box' + (wide ? ' wide' : '') }); const close = () => back.remove();
-  const x = el('button', { className: 'hc-x', textContent: '✕', title: 'Close' }); x.onclick = close; box.append(el('div', { className: 'hc-strip2' }), x);
+  document.getElementById('hcdlg')?.remove(); const back = el('div', { id: 'hcdlg' }), box = el('div', { className: 'hc-box' + (wide ? ' wide' : '') + (cls ? ' ' + cls : '') }); const close = () => back.remove(), dismiss = () => { if (cancel) cancel(); close(); };
+  const x = el('button', { className: 'hc-x', textContent: '✕', title: 'Close' }); x.onclick = dismiss; box.append(el('div', { className: 'hc-strip2', textContent: strip || '' }), x);
   const inner = el('div', { className: 'hc-inner' }); if (title) inner.append(el('h2', { textContent: title })); const content = el('div', { className: 'hc-content' }); inner.append(content); box.append(inner);
   const bar = el('div', { className: 'hc-btns' }); box.append(bar); back.append(box); document.body.append(back); const d = { close, content, bar, buttons: {} };
-  (buttons || []).forEach(b => { const bt = el('button', { textContent: b.label, className: b.primary ? 'hc-pri' : '' }); bt.disabled = !!b.disabled; bt.onclick = async () => { if (b.fn) { const r = await b.fn(d); if (r === false) return; } close(); }; bar.append(bt); d.buttons[b.label] = bt; });
-  back.onclick = ev => { if (ev.target === back) close(); }; body(content, d); return d;
+  (buttons || []).forEach(b => { const bt = el('button', { textContent: b.label, className: (b.primary ? 'hc-pri ' : '') + (b.left ? 'hc-left' : '') }); bt.disabled = !!b.disabled; bt.onclick = async () => { if (b.fn) { const r = await b.fn(d); if (r === false) return; } if (b.cancel) { if (cancel) cancel(); } close(); }; bar.append(bt); d.buttons[b.label] = bt; });
+  back.onclick = ev => { if (ev.target === back) dismiss(); }; body(content, d); return d;
 }
 const field = (label, node, req, hint) => { const r = el('div', { className: 'hc-row' }); const l = el('label', { textContent: label }); if (req) l.append(el('b', { className: 'req', textContent: ' *' })); const c = el('div', { className: 'hc-cell' }); c.append(node); if (hint) c.append(el('small', { textContent: hint })); r.append(l, c); return r; };
 const check = (label, on, set, hint) => { const w = el('label', { className: 'hc-chk' }); const i = el('input', { type: 'checkbox', checked: !!on }); i.onchange = () => set(i.checked); w.append(i, label); if (hint) w.append(el('small', { textContent: hint })); return w; };
@@ -434,7 +441,7 @@ const dockEl = id => $('#hc-' + id);
 function buildDock(id, title, bodyHTML) { const d = el('section', { className: 'hc-dock', id: 'hc-' + id }); d.innerHTML = `<header><b>${title}</b><span class="sp"></span><button class="hc-dm" title="More" aria-label="More">⋮</button></header>${bodyHTML}`; $('#hc-bin').append(d); return d; }
 function chrome(id) { // the drag handle and the close button, on every dock
   const d = dockEl(id), h = d.querySelector('header'); if (h.dataset.chrome) return; h.dataset.chrome = '1'; const b = h.querySelector('b'); b.classList.add('hc-dt'); b.title = 'Drag to move this panel to another side';
-  const x = el('button', { className: 'hc-dx', title: 'Close this panel (bring it back from the Docks menu)', innerHTML: ICON.close }); x.setAttribute('aria-label', 'Close this panel'); x.onclick = () => closeDock(id); h.append(x);
+  if (id === 'music' || id === 'notes') { const x = el('button', { className: 'hc-dx', title: 'Close this panel (bring it back from the Docks menu)', innerHTML: ICON.close }); x.setAttribute('aria-label', 'Close this panel'); x.onclick = () => closeDock(id); h.append(x); }
   b.addEventListener('pointerdown', ev => dockDrag(ev, id)); h.addEventListener('contextmenu', ev => { ev.preventDefault(); SMA_CTX.show(ev.clientX, ev.clientY, dockMenu(id)); });
 }
 function dockMenu(id) { const z = ZONES.find(zz => st.lay.z[zz].includes(id)); return [...ZONES.map(zz => ({ label: (z === zz ? '✓ ' : '') + 'Move to ' + zz, fn: () => moveDock(id, zz) })), 'sep', { label: 'Close this panel', fn: () => closeDock(id) }, { label: 'Reset the layout', fn: resetLayout }]; }
@@ -507,28 +514,51 @@ function helpDialog() { dlg({ title: 'How Sudo Make Live works', buttons: [{ lab
 function tipsDialog() { dlg({ title: 'Mouse and keyboard tips', buttons: [{ label: 'OK', primary: true }], body: box => para(box, ['Click a source in the picture to select it, drag to move it, drag the corner to resize (Shift keeps its shape). Hold Alt to ignore snapping.', 'Double-click a source for its Properties, or a name to rename it. Right-click anything for its menu.', 'The pen in the right column draws on the picture, and the drawing goes out with the stream. Right-click the picture clears it; Esc stops drawing.', 'Escape closes menus and dialogs.']) }); }
 
 // ---------- settings (HopCast's tabbed window) ----------
+// the Settings window: the same tabs, order and look as HopCast's (General, Output, Audio, Video, Hotkeys, Accessibility, Advanced), with OK / Apply / Cancel / Reset
+const SETDEF = () => ({ set: { res: '1280x720', fps: 30, vbr: 4500, abr: 160, encoder: 'x264', preset: 'veryfast', recFormat: 'mkv', alsoRecord: false }, snap: { on: true, sens: 10, edge: true, other: true, center: false }, trans: { type: 'cut', ms: 300 }, fs: 13 });
+const setSnap = () => JSON.stringify({ set: st.set, snap: st.snap, trans: st.trans, fs: st.fs, dev: st.audio.map(a => [a.id, a.device]) });
+function setRestore(js) { const o = JSON.parse(js); Object.assign(st.set, o.set); st.snap = o.snap; st.trans = o.trans; st.fs = o.fs; (o.dev || []).forEach(([id, d]) => { const a = st.audio.find(x => x.id === id); if (a) a.device = d; }); sizeCanvas(true); loop(); applyFs(); save(); bottom(); render(); }
+function applyFs() { $('#liveview').style.setProperty('--hc-fs', (st.fs || 13) + 'px'); }
+function selectBox(opts, value, set) { const w = el('div', { className: 'hc-sel' }), s = el('select'); opts.forEach(([v, n]) => s.add(new Option(n, v))); s.value = value; s.onchange = () => set(s.value); w.append(s, el('i', { innerHTML: ICON.chev })); return w; }
+function numBox(value, min, max, step, set) { const w = el('div', { className: 'hc-num' }), i = el('input', { type: 'number', value, min, max, step }), c = d => { const v = Math.max(min, Math.min(max, (+i.value || 0) + d * step)); i.value = Number.isInteger(step) ? v : v.toFixed(1); i.dispatchEvent(new Event('input', { bubbles: true })); };
+  i.oninput = () => set(+i.value); const sp = el('div', { className: 'hc-spin' }), up = el('button', { type: 'button', innerHTML: ICON.chev, tabIndex: -1 }), dn = el('button', { type: 'button', innerHTML: ICON.chev, tabIndex: -1 }); up.onclick = () => c(1); dn.onclick = () => c(-1); sp.append(up, dn); w.append(i, sp); return w; }
 function settingsDialog(startTab) {
-  const S = st.set, tabs = ['General', 'Output', 'Audio', 'Video', 'Recording']; let cur = tabs.includes(startTab) ? startTab : 'General';
-  dlg({ wide: true, buttons: [{ label: 'OK', primary: true }], body: box => {
-    box.classList.add('hc-set'); const nav = el('div', { className: 'hc-snav' }), page = el('div', { className: 'hc-spage' }); box.append(nav, page);
-    const sel = (k, opts) => { const s = el('select'); opts.forEach(([v, n]) => s.add(new Option(n, v))); s.value = S[k]; s.onchange = () => { S[k] = isNaN(+s.value) ? s.value : +s.value; if (k === 'res') sizeCanvas(true); if (k === 'fps') loop(); save(); bottom(); }; return s; };
-    const nf = (k, min, max) => { const i = el('input', { type: 'number', value: S[k], min, max }); i.oninput = () => { S[k] = Math.max(min, Math.min(max, +i.value || min)); save(); }; return i; };
-    const draw = () => { nav.textContent = ''; tabs.forEach(t => { const b = el('button', { textContent: t, className: t === cur ? 'on' : '' }); b.onclick = () => { cur = t; draw(); }; nav.append(b); }); page.textContent = '';
-      if (cur === 'General') { page.append(el('h2', { textContent: 'Source Alignment Snapping' }), check('Enable', st.snap.on, v => { st.snap.on = v; save(); }), field('Snap Sensitivity', (() => { const i = el('input', { type: 'number', value: st.snap.sens, min: 1, max: 50 }); i.oninput = () => { st.snap.sens = +i.value || 10; save(); }; return i; })()), check('Snap Sources to edge of screen', st.snap.edge, v => { st.snap.edge = v; save(); }), check('Snap Sources to other sources', st.snap.other, v => { st.snap.other = v; save(); }), check('Snap Sources to horizontal and vertical center', st.snap.center, v => { st.snap.center = v; save(); }));
-        page.append(el('h2', { textContent: 'Output' }), check('Automatically record when streaming', S.alsoRecord, v => { S.alsoRecord = v; save(); }));
-        const tr = window.sma.tray; if (tr) { const box = el('div'); page.append(el('h2', { textContent: 'System Tray' }), box);
-          tr.prefs().then(tp => { if (tp.supported === false) box.append(el('p', { className: 'hc-bad', textContent: 'No system tray was found on this desktop (GNOME needs the AppIndicator extension), so the window will not be hidden to the tray.' })); const set = (k, v) => { tp[k] = v; tr.set({ [k]: v }).then(n => Object.assign(tp, n)); };
-            box.append(check('Enable', tp.enabled, v => set('enabled', v), 'Right-click it for Go Live, Record, Sudo Take Screenshot, and quick access to every mode. On some Linux desktops (GNOME) the icon needs the AppIndicator extension.'),
-              check('Minimize to system tray when started', tp.startInTray, v => set('startInTray', v)), check('Always minimize to system tray instead of task bar', tp.minToTray, v => set('minToTray', v)),
-              check('Keep running in the tray when I close the window while live or recording', tp.keepRunning, v => set('keepRunning', v), 'So closing the window by mistake does not end your stream. Quit from the tray menu.'),
-              check('Always send the close button to the tray', tp.closeToTray, v => set('closeToTray', v)), check('Show a message when a channel drops and when it is back', tp.notify, v => set('notify', v)));
-            const rs = el('button', { textContent: 'Reset tray settings', className: 'hc-mini', title: 'Puts every tray option back to its default (nothing is hidden to the tray)' }); rs.onclick = () => tr.reset().then(() => notify('Tray settings were reset.')); box.append(rs, el('p', { className: 'hc-hint', textContent: 'If the window ever stays hidden, start Sudo Make Art again to bring it back, or start it with --reset-tray.' })); }); } }
-      if (cur === 'Output') page.append(el('h2', { textContent: 'Streaming' }), field('Video Bitrate (kbps)', nf('vbr', 300, 60000)), field('Audio Bitrate (kbps)', nf('abr', 32, 512)), field('Encoder', sel('encoder', [['x264', 'x264 (software)'], ...(info.nvenc ? [['nvenc', 'NVIDIA NVENC']] : [])])), field('x264 speed', sel('preset', [['ultrafast', 'Fastest'], ['superfast', 'Very fast'], ['veryfast', 'Fast (default)'], ['faster', 'Balanced'], ['fast', 'Better quality']])),
-        el('p', { className: 'hc-hint', textContent: 'The picture is encoded once and shared by every channel, so more channels do not add CPU load, only upload. Sending over ' + info.protocols.map(x => x.toUpperCase()).join(', ') + ' (FFmpeg: ' + (info.ffmpeg || '?') + ').' }));
-      if (cur === 'Audio') { page.append(el('h2', { textContent: 'Audio inputs' })); st.audio.forEach(a => { if (a.kind === 'desk') { page.append(field(a.name, el('span', { textContent: a.source ? a.source : 'Everything you hear (default output)' }))); return; } const s = el('select'); s.add(new Option(a.device ? 'Chosen input' : 'Default', a.device || '')); s.value = a.device || ''; s.onfocus = async () => { const ds = await audioDevices(); s.textContent = ''; s.add(new Option('Default', '')); ds.forEach(x => s.add(new Option(x.label || 'Input', x.deviceId))); s.value = a.device || ''; }; s.onchange = () => { a.device = s.value; save(); if (status.live) openInput(a); }; page.append(field(a.name, s)); }); page.append(el('p', { className: 'hc-hint', textContent: 'Inputs are opened when you go live or record, not before. Add more with + in Sources (Audio Input Capture or Audio Output Capture).' })); }
-      if (cur === 'Video') page.append(el('h2', { textContent: 'Video' }), field('Base (Canvas) Resolution', sel('res', Object.keys(RES).map(k => [k, k.replace('x', ' × ') + (RES[k][1] > RES[k][0] ? ' (vertical)' : '')]))), field('Common FPS Values', sel('fps', [[24, '24'], [30, '30'], [60, '60']])), el('p', { className: 'hc-hint', textContent: 'Changes apply the next time you go live. Sources are scaled to the new size.' }));
-      if (cur === 'Recording') { const dir = el('button', { textContent: info.recordDir || 'Choose…', className: 'hc-mini' }); dir.onclick = async () => { const p = await api.pickDir(); if (p) { info.recordDir = p; dir.textContent = p; } }; page.append(el('h2', { textContent: 'Recording' }), field('Recording Path', dir), field('Recording Format', sel('recFormat', [['mkv', 'MKV (safe if the app closes)'], ['mp4', 'MP4']])), check('Automatically record when streaming', S.alsoRecord, v => { S.alsoRecord = v; save(); })); } };
-    draw(); } });
+  const S = st.set, tabs = ['General', 'Output', 'Audio', 'Video', 'Hotkeys', 'Accessibility', 'Advanced']; let cur = tabs.includes(startTab) ? startTab : 'General', base = setSnap(), dirty = false, trBase = null, draw = () => {};
+  const tr = window.sma.tray; if (tr) tr.prefs().then(p => { trBase = { ...p }; }).catch(() => {});
+  const sec = (page, title) => page.append(el('h2', { textContent: title }));
+  const mark = () => { dirty = true; const b = d.buttons.Apply; if (b) b.disabled = false; };
+  const d = dlg({ wide: true, cls: 'hc-setbox', strip: 'Settings',
+    cancel: () => { if (setSnap() !== base) setRestore(base); if (tr && trBase) tr.set(trBase).catch(() => {}); },
+    buttons: [{ label: 'Reset', left: true, fn: () => { if (!confirm('Put every setting in this window back to its default?')) return false; setRestore(JSON.stringify({ ...SETDEF(), dev: [] })); if (tr) tr.reset().catch(() => {}); mark(); draw(); return false; } },
+      { label: 'OK', primary: true, fn: () => { save(); } }, { label: 'Apply', disabled: true, fn: () => { base = setSnap(); if (tr) tr.prefs().then(p => { trBase = { ...p }; }).catch(() => {}); save(); dirty = false; d.buttons.Apply.disabled = true; return false; } }, { label: 'Cancel', cancel: true }],
+    body: box => {
+      box.classList.add('hc-set'); const nav = el('div', { className: 'hc-snav' }), page = el('div', { className: 'hc-spage' }); box.append(nav, page); page.addEventListener('input', mark); page.addEventListener('change', mark);
+      const sel = (k, opts) => selectBox(opts, S[k], v => { S[k] = isNaN(+v) ? v : +v; if (k === 'res') sizeCanvas(true); if (k === 'fps') loop(); save(); bottom(); });
+      const nf = (k, min, max) => numBox(S[k], min, max, 1, v => { S[k] = Math.max(min, Math.min(max, v || min)); save(); });
+      draw = () => { nav.textContent = ''; tabs.forEach(tb => { const b = el('button', { textContent: tb, className: tb === cur ? 'on' : '' }); b.onclick = () => { cur = tb; draw(); }; nav.append(b); }); page.textContent = ''; page.scrollTop = 0;
+        if (cur === 'General') {
+          sec(page, 'General'); page.append(field('Language', selectBox([['en', 'English']], 'en', () => {})));
+          sec(page, 'Output'); page.append(check('Automatically record when streaming', S.alsoRecord, v => { S.alsoRecord = v; save(); }));
+          sec(page, 'Source Alignment Snapping'); page.append(check('Enable', st.snap.on, v => { st.snap.on = v; save(); }), field('Snap Sensitivity', numBox(st.snap.sens, 1, 50, 0.5, v => { st.snap.sens = v || 10; save(); })), check('Snap Sources to edge of screen', st.snap.edge, v => { st.snap.edge = v; save(); }), check('Snap Sources to other sources', st.snap.other, v => { st.snap.other = v; save(); }), check('Snap Sources to horizontal and vertical center', st.snap.center, v => { st.snap.center = v; save(); }));
+          if (tr) { const tb = el('div'); sec(page, 'System Tray'); page.append(tb);
+            tr.prefs().then(tp => { if (tp.supported === false) tb.append(el('p', { className: 'hc-bad', textContent: 'No system tray was found on this desktop (GNOME needs the AppIndicator extension), so the window will not be hidden to the tray.' })); const set = (k, v) => { tp[k] = v; tr.set({ [k]: v }).then(n => Object.assign(tp, n)); };
+              tb.append(check('Enable', tp.enabled, v => set('enabled', v), 'Right-click it for Go Live, Record, Sudo Take Screenshot, and quick access to every mode. On some Linux desktops (GNOME) the icon needs the AppIndicator extension.'),
+                check('Minimize to system tray when started', tp.startInTray, v => set('startInTray', v)), check('Always minimize to system tray instead of task bar', tp.minToTray, v => set('minToTray', v)),
+                check('Keep running in the tray when I close the window while live or recording', tp.keepRunning, v => set('keepRunning', v), 'So closing the window by mistake does not end your stream. Quit from the tray menu.'),
+                check('Always send the close button to the tray', tp.closeToTray, v => set('closeToTray', v)), check('Show a message when a channel drops and when it is back', tp.notify, v => set('notify', v)));
+              const rs = el('button', { textContent: 'Reset tray settings', className: 'hc-mini', title: 'Puts every tray option back to its default (nothing is hidden to the tray)' }); rs.onclick = () => tr.reset().then(() => notify('Tray settings were reset.')); tb.append(el('div', { className: 'hc-ind' }), el('p', { className: 'hc-hint hc-ind', textContent: 'If the window ever stays hidden, start Sudo Make Art again to bring it back, or start it with --reset-tray.' })); tb.children[tb.children.length - 2].append(rs); }); } }
+        if (cur === 'Output') { sec(page, 'Streaming'); page.append(field('Video Bitrate (kbps)', nf('vbr', 300, 60000)), field('Audio Bitrate (kbps)', nf('abr', 32, 512)), field('Encoder', sel('encoder', [['x264', 'x264 (software)'], ...(info.nvenc ? [['nvenc', 'NVIDIA NVENC']] : [])])), field('x264 speed', sel('preset', [['ultrafast', 'Fastest'], ['superfast', 'Very fast'], ['veryfast', 'Fast (default)'], ['faster', 'Balanced'], ['fast', 'Better quality']])),
+            el('p', { className: 'hc-hint hc-ind', textContent: 'The picture is encoded once and shared by every channel, so more channels do not add CPU load, only upload. Sending over ' + info.protocols.map(x => x.toUpperCase()).join(', ') + ' (FFmpeg: ' + (info.ffmpeg || '?') + ').' }));
+          const dir = el('button', { textContent: info.recordDir || 'Choose…', className: 'hc-pathbtn' }); dir.onclick = async () => { const p = await api.pickDir(); if (p) { info.recordDir = p; dir.textContent = p; } };
+          sec(page, 'Recording'); page.append(field('Recording Path', dir), field('Recording Format', sel('recFormat', [['mkv', 'MKV (safe if the app closes)'], ['mp4', 'MP4']]))); }
+        if (cur === 'Audio') { sec(page, 'Audio inputs'); st.audio.forEach(a => { if (a.kind === 'desk') { page.append(field(a.name, el('span', { className: 'hc-plain', textContent: a.source ? a.source : 'Everything you hear (default output)' }))); return; } const s = el('select'); s.add(new Option(a.device ? 'Chosen input' : 'Default', a.device || '')); s.value = a.device || ''; s.onfocus = async () => { const ds = await audioDevices(); s.textContent = ''; s.add(new Option('Default', '')); ds.forEach(x => s.add(new Option(x.label || 'Input', x.deviceId))); s.value = a.device || ''; }; s.onchange = () => { a.device = s.value; save(); if (status.live) openInput(a); }; const w = el('div', { className: 'hc-sel' }); w.append(s, el('i', { innerHTML: ICON.chev })); page.append(field(a.name, w)); });
+          page.append(el('p', { className: 'hc-hint hc-ind', textContent: 'Inputs are opened when you go live or record, not before. Add more with + in Sources (Audio Input Capture or Audio Output Capture).' })); }
+        if (cur === 'Video') { sec(page, 'Video'); page.append(field('Base (Canvas) Resolution', sel('res', Object.keys(RES).map(k => [k, k.replace('x', ' × ') + (RES[k][1] > RES[k][0] ? ' (vertical)' : '')]))), field('Common FPS Values', sel('fps', [[24, '24'], [30, '30'], [60, '60']])), el('p', { className: 'hc-hint hc-ind', textContent: 'Changes apply the next time you go live. Sources are scaled to the new size.' })); }
+        if (cur === 'Hotkeys') { sec(page, 'Mouse and keyboard'); [['Click', 'Select a source'], ['Drag', 'Move a source'], ['Drag a corner', 'Resize (Shift keeps the shape)'], ['Alt + drag', 'Ignore snapping'], ['Double-click', 'Properties of a source'], ['Double-click name', 'Rename it'], ['Right-click', 'The menu of what is under it'], ['Esc', 'Stop drawing, close menus and windows']].forEach(([k, v]) => page.append(field(k, el('span', { className: 'hc-plain', textContent: v })))); page.append(el('p', { className: 'hc-hint hc-ind', textContent: 'Your own key bindings are not available yet.' })); }
+        if (cur === 'Accessibility') { sec(page, 'Text'); page.append(field('Text size', selectBox([[13, 'Normal'], [15, 'Large'], [17, 'Extra large']], st.fs || 13, v => { st.fs = +v; applyFs(); save(); })), el('p', { className: 'hc-hint hc-ind', textContent: 'Makes the text in the panels, lists and menus of this screen bigger.' })); }
+        if (cur === 'Advanced') { sec(page, 'Backups'); const b1 = el('button', { textContent: 'Back up settings now', className: 'hc-pathbtn' }), b2 = el('button', { textContent: 'Restore a backup…', className: 'hc-pathbtn' }); b1.onclick = backupNow; b2.onclick = () => { d.close(); restoreDialog(); }; page.append(field('Settings', b1), field('', b2), el('p', { className: 'hc-hint hc-ind', textContent: 'A backup holds your scenes, sources, audio and output settings (never your stream keys).' }));
+          sec(page, 'Stream keys'); const b3 = el('button', { textContent: 'How keys are stored…', className: 'hc-pathbtn' }); b3.onclick = keyInfo; page.append(field('Storage', b3)); }
+      }; draw(); } });
 }
 // ---------- backups of settings (HopCast keeps snapshots too) ----------
 async function backupNow() { try { const r = await api.backup(JSON.stringify(st, (k, v) => (k[0] === '_' ? undefined : v))); notify('Settings backed up (' + r.name + ').'); } catch (e) { notify(clean(e)); } }
@@ -618,18 +648,19 @@ async function goLive(force) {
     await begin(); for (const c of on) { try { await api.destStart(c.id); } catch (e) { notify(clean(e)); } } if (st.set.alsoRecord) await api.recordStart(st.set.recFormat);
   } catch (e) { notify(clean(e)); stopRecorder(); }
 }
-async function recToggle(ev) {
+async function recToggle(ev, menu) {
   try {
     const has = status.dests && status.dests.find(d => d.id === 'record');
     if (has) { await api.recordStop(); if (!status.dests.some(d => d.kind === 'channel')) await end(); return; }
     // not recording yet: choose video or audio only (MP3)
     const go = async fmt => { try { if (!status.live) await begin(); await api.recordStart(fmt); } catch (e) { notify(clean(e)); } };
-    const r = $('#lv-rec').getBoundingClientRect();
-    SMA_CTX.show(r.left, r.top - 90, [{ label: 'Record video (' + String(st.set.recFormat).toUpperCase() + ')', fn: () => go(st.set.recFormat) }, { label: 'Record audio only (MP3)', fn: () => go('mp3') }]);
+    if (!menu) return go(st.set.recFormat); // the Rec button starts recording at once; the arrow next to it offers video or audio only
+    const r = $('#hc-recmore').getBoundingClientRect();
+    SMA_CTX.show(r.left - 120, r.top - 90, [{ label: 'Record video (' + String(st.set.recFormat).toUpperCase() + ')', fn: () => go(st.set.recFormat) }, { label: 'Record audio only (MP3)', fn: () => go('mp3') }]);
   } catch (e) { notify(clean(e)); }
 }
 async function end() { stopRecorder(); await new Promise(r => setTimeout(r, 450)); await q.catch(() => {}); await api.stop(); st.audio.forEach(a => closeInput(a.id)); mixer(); }
-$('#lv-go').onclick = () => goLive(); $('#lv-rec').onclick = recToggle;
+$('#lv-go').onclick = () => goLive(); $('#lv-rec').onclick = ev => recToggle(ev, false); $('#hc-recmore').onclick = ev => recToggle(ev, true);
 const fmtT = ms => { const s = Math.floor(ms / 1000), p = n => String(n).padStart(2, '0'); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; };
 const told = new Set();
 api.onStatus(s => {
@@ -692,5 +723,5 @@ async function importHopcast(sel) { // sel: { profile, collections: [...], chann
 }
 function liveReloadFromStorage() { try { const j = JSON.parse(localStorage.getItem(KEY)); if (j) { Object.keys(st).forEach(k => delete st[k]); Object.assign(st, j); } } catch (e) {} }
 window.SMA_live = { vcamToggle, vcamOn: () => vcamLive.on, streamShot, openSettings: () => settingsDialog('General'), addVTuber: cfg => { const it = addItem({ kind: 'vtuber', name: 'VTuber', cfg }); notify('Added your VTuber to the scene.'); return it; }, audio: { open: a => openInput(a), levels: () => st.audio.map(a => { const i = inputs.get(a.id); return { name: a.name, err: a.err || '', level: i ? levelOf(i.an) : -1 }; }), add: a => { st.audio.push(a); save(); mixer(); return a; } }, ui: { dlg, field, check, para, el }, importHopcast, setChannels: c => { channels = c; chbar(); }, getChannels: () => channels, persistChannels, notify, goLive: () => goLive(), record: () => recToggle(), state: () => st, status: () => status, channels: () => channels, addItem, runtime: () => rt };
-icons(); menubar(); bottom(); render();
+icons(); applyFs(); menubar(); bottom(); render();
 })();
