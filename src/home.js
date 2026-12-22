@@ -47,13 +47,27 @@ document.addEventListener('sma-mode', async ev => {
 
 // ----- home screen -----
 let items = [];
+// hidden items: kept on this computer only. Keys: p:<project or document id>, s:<asset id>, f:<folder id>. Anything inside a hidden folder is hidden too.
+const HIDK = 'sma-hidden-items'; let hid = new Set(); try { hid = new Set(JSON.parse(localStorage.getItem(HIDK) || '[]')); } catch (e) { hid = new Set(); }
+const saveHid = () => { try { localStorage.setItem(HIDK, JSON.stringify([...hid])); } catch (e) { /* storage blocked */ } };
+let hv = false; // true while looking at the hidden items
+const ancHid = fid => { for (let f = SMA.folders.of(fid), n = 0; f && n < 99; f = SMA.folders.of(f.parent), n++) if (hid.has('f:' + f.id)) return true; return false; };
+const toggleHide = key => { if (hid.has(key)) hid.delete(key); else hid.add(key); saveHid(); render(); };
+function eyeBtn(key) {
+  const e = Object.assign(document.createElement('button'), { className: 'x eye', textContent: '👁', title: hv ? 'Show again (takes it out of Hidden items)' : 'Hide (moves it to Hidden items)' });
+  e.onclick = ev => { ev.stopPropagation(); toggleHide(key); }; return e;
+}
+// right-click menu on any card: items = [{ label, fn, danger, disabled }, 'sep']
+function cardMenu(c, build) { c.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); if (window.SMA_CTX) SMA_CTX.show(ev.clientX, ev.clientY, build()); }); }
+
 const ago = t => { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : s < 86400 ? Math.floor(s / 3600) + ' h ago' : Math.floor(s / 86400) + ' days ago'; };
 async function render() {
   try { items = await Store.list(); } catch (e) { items = []; }
   const q = $('#h-search').value.trim().toLowerCase(), ty = $('#h-type').value, grid = $('#h-grid');
-  const list = items.filter(i => (!ty || i.type === ty) && (!q || (i.name || '').toLowerCase().includes(q)));
+  const projHidden = i => hid.has('p:' + i.id) || (i.type === 'write' && ancHid(docFolder(i.id)));
+  const list = items.filter(i => (!ty || i.type === ty) && (!q || (i.name || '').toLowerCase().includes(q)) && (hv ? projHidden(i) : !projHidden(i)));
   grid.textContent = ''; renderAssets();
-  if (!list.length) grid.append(Object.assign(document.createElement('p'), { className: 'hint', textContent: items.length ? 'No projects match.' : 'Nothing here yet. Start a new design or video and it will appear here.' }));
+  if (!list.length) grid.append(Object.assign(document.createElement('p'), { className: 'hint', textContent: items.length ? 'No projects match.' : (hv ? 'Nothing hidden here. Press the eye on a project to hide it.' : 'Nothing here yet. Start a new design or video and it will appear here.') }));
   list.forEach(i => {
     const c = document.createElement('div'); c.className = 'card2';
     if (i.type === 'write') { c.draggable = true; c.ondragstart = ev => { ev.dataTransfer.setData('text/sma-doc', i.id); ev.dataTransfer.effectAllowed = 'move'; }; }
@@ -62,7 +76,9 @@ async function render() {
     const m = Object.assign(document.createElement('small'), { textContent: (i.type === 'house' ? 'House plan' : i.type === 'cad' ? '3D model' : i.type === 'video' ? 'Video' : i.type === 'pixel' ? 'Pixel art' : i.type === 'tiles' ? 'Tileset' : i.type === 'music' ? 'Song' : i.type === 'game' ? 'Game' : i.type === 'manga' ? 'Manga' : i.type === 'vn' ? 'Visual novel' : i.type === 'tcg' ? 'Card deck' : i.type === 'write' ? 'Document' : i.type === 'chara' ? 'Character card' : i.type === 'avatar' ? 'Avatar' : 'Design') + ' · ' + ago(i.updated) });
     const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '🗑', title: 'Delete' });
     x.onclick = async ev => { ev.stopPropagation(); if (confirm(`Delete "${i.name || 'Untitled'}"? This cannot be undone.`)) { await Store.del(i.id); render(); } };
-    c.onclick = () => open(i.id); c.append(t, n, m, x); grid.append(c);
+    const delP = async () => { if (confirm(`Delete "${i.name || 'Untitled'}"? This cannot be undone.`)) { hid.delete('p:' + i.id); saveHid(); delete docMap[i.id]; saveDocs(); await Store.del(i.id); render(); } };
+    cardMenu(c, () => [{ label: 'Open', fn: () => open(i.id) }, { label: hv ? 'Show again' : 'Hide', hint: '👁', fn: () => toggleHide('p:' + i.id) }, ...(i.type === 'write' ? ['sep', ...moveItems('d', i.id)] : []), 'sep', { label: 'Delete', hint: '🗑', danger: true, fn: delP }]);
+    c.onclick = () => open(i.id); c.append(t, n, m, eyeBtn('p:' + i.id), x); grid.append(c);
   });
 }
 async function open(id) {
@@ -80,7 +96,7 @@ const akind = { image: 'Picture', video: 'Video', audio: 'Sound', font: 'Font', 
 const DOCK = 'sma-doc-folders'; let docMap = {}; try { docMap = JSON.parse(localStorage.getItem(DOCK) || '{}') || {}; } catch (e) { docMap = {}; }
 const saveDocs = () => { try { localStorage.setItem(DOCK, JSON.stringify(docMap)); } catch (e) { /* not remembered */ } };
 const docFolder = id => (docMap[id] && window.SMA.folders.valid(docMap[id])) || null;
-const putDoc = (id, folder) => { if (folder) docMap[id] = folder; else delete docMap[id]; saveDocs(); renderAssets(); };
+const putDoc = (id, folder, noLog) => { if (!noLog && (docFolder(id) || null) !== (folder || null)) F().moves.add('d', id, docFolder(id)); if (folder) docMap[id] = folder; else delete docMap[id]; saveDocs(); renderAssets(); };
 let aurls = [], acur = null, arenaming = null; // the folder being looked at (null = top level), and the folder being renamed
 // folders are the same ones Sources has (SMA.folders), so organising in either place shows in both
 const F = () => SMA.folders;
@@ -93,27 +109,57 @@ function adrop(n, target) {
     if (did) putDoc(did, target); else if (sid) F().moveSource(sid, target); else F().moveFolder(fid, target);
   });
 }
+// ----- moving things around: Back, Move up, Move to... -----
+const whereIs = (kind, id) => kind === 's' ? F().valid((SMA.getSources().find(x => x.id === id) || {}).folder) : kind === 'f' ? F().valid((F().of(id) || {}).parent) : docFolder(id);
+const placeName = fid => fid ? ((F().of(fid) || {}).name || 'folder') : 'Assets';
+function doMove(kind, id, to, noLog) { if (kind === 's') F().moveSource(id, to, noLog); else if (kind === 'f') F().moveFolder(id, to, noLog); else putDoc(id, to, noLog); }
+function moveItems(kind, id) {
+  const here = whereIs(kind, id) || null, back = F().moves.last(kind, id), out = [];
+  if (back) { const to = F().valid(back.from) || null; out.push({ label: 'Back', hint: '→ ' + placeName(to), fn: () => { F().moves.drop(kind, id); doMove(kind, id, to, true); } }); }
+  const up = here ? (F().valid((F().of(here) || {}).parent) || null) : null;
+  out.push({ label: 'Move up', hint: here ? '→ ' + placeName(up) : '', disabled: !here, fn: () => doMove(kind, id, up) });
+  out.push({ label: 'Move to…', fn: () => pickFolder(kind, id) });
+  return out;
+}
+function pickFolder(kind, id) {
+  const all = F().all(), here = whereIs(kind, id) || null, bad = new Set();
+  if (kind === 'f') all.forEach(f => { if (F().inside(f.id, id)) bad.add(f.id); }); // a folder cannot go inside itself
+  const dlg = document.createElement('dialog'); dlg.className = 'h-pick';
+  const sel = document.createElement('select'); sel.append(new Option('Assets (top level)', ''));
+  const walk = (parent, depth) => all.filter(f => (F().valid(f.parent) || null) === parent && !bad.has(f.id)).sort((a, b) => a.name.localeCompare(b.name)).forEach(f => { sel.append(new Option('\u00A0\u00A0\u00A0'.repeat(depth) + (depth ? '↳ ' : '📁 ') + f.name, f.id)); walk(f.id, depth + 1); });
+  walk(null, 0); sel.value = here || '';
+  const ok = Object.assign(document.createElement('button'), { type: 'button', className: 'pri', textContent: 'Move here' }), no = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Cancel' });
+  const h = Object.assign(document.createElement('b'), { textContent: 'Move to which folder?' });
+  const row = document.createElement('div'); row.className = 'h-prow'; row.append(no, ok);
+  dlg.append(h, sel, row); document.body.append(dlg);
+  const done = () => { dlg.close(); dlg.remove(); };
+  no.onclick = done; ok.onclick = () => { const to = sel.value || null; done(); if ((to || null) !== here) doMove(kind, id, to); };
+  dlg.addEventListener('cancel', () => dlg.remove()); dlg.showModal(); sel.focus();
+}
 function renderAssets() {
   aurls.forEach(u => URL.revokeObjectURL(u)); aurls = []; agrid.textContent = ''; acrumbs.textContent = '';
   const q = $('#h-search').value.trim().toLowerCase(), ty = $('#h-atype').value, searching = !!(q || ty);
   acur = F().valid(acur);
   const all = SMA.getSources(), allF = F().all();
   // while searching or filtering, look through every folder; otherwise show one folder at a time
-  const list = all.filter(a => (!ty || a.kind === ty) && (!q || (a.name || '').toLowerCase().includes(q)) && (searching || F().valid(a.folder) === acur)).sort((a, b) => b.added - a.added);
-  const docs = ty && ty !== 'doc' ? [] : items.filter(i => i.type === 'write' && (!q || (i.name || '').toLowerCase().includes(q)) && (searching || docFolder(i.id) === acur));
+  const srcHid = a => hid.has('s:' + a.id) || ancHid(a.folder), docHid = i => hid.has('p:' + i.id) || ancHid(docFolder(i.id)), fldHid = f => hid.has('f:' + f.id) || ancHid(f.parent);
+  const hvRoot = hv && !acur; // the top of Hidden items: everything you hid, in one list
+  const shown = (eff, exp) => !hv ? !eff : searching ? eff : acur ? true : exp, place = f => searching || hvRoot || (F().valid(f) || null) === acur;
+  const list = all.filter(a => (!ty || a.kind === ty) && (!q || (a.name || '').toLowerCase().includes(q)) && shown(srcHid(a), hid.has('s:' + a.id)) && place(a.folder)).sort((a, b) => b.added - a.added);
+  const docs = ty && ty !== 'doc' ? [] : items.filter(i => i.type === 'write' && (!q || (i.name || '').toLowerCase().includes(q)) && shown(docHid(i), hid.has('p:' + i.id)) && place(docFolder(i.id)));
   if (ty === 'doc') list.length = 0;
-  const subs = searching ? [] : allF.filter(f => (F().valid(f.parent) || null) === acur).sort((a, b) => a.name.localeCompare(b.name));
-  abar.querySelector('#h-anew').hidden = searching;
+  const subs = searching ? [] : allF.filter(f => (hvRoot ? hid.has('f:' + f.id) : (F().valid(f.parent) || null) === acur && shown(fldHid(f), hid.has('f:' + f.id)))).sort((a, b) => a.name.localeCompare(b.name));
+  abar.querySelector('#h-anew').hidden = searching || hv;
   if (!searching && (acur || allF.length)) { // the path back up, only once there are folders
     const chain = []; for (let f = F().of(acur), n = 0; f && n < 99; f = F().of(f.parent), n++) chain.unshift(f);
-    [{ id: null, name: 'Assets' }, ...chain].forEach((f, i, arr) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = f.name; b.className = 'crumb' + (i === arr.length - 1 ? ' on' : ''); b.onclick = () => { acur = f.id; renderAssets(); }; adrop(b, f.id); acrumbs.append(b); if (i < arr.length - 1) acrumbs.append(' › '); });
+    [{ id: null, name: hv ? 'Hidden items' : 'Assets' }, ...chain].forEach((f, i, arr) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = f.name; b.className = 'crumb' + (i === arr.length - 1 ? ' on' : ''); b.onclick = () => { acur = f.id; renderAssets(); }; adrop(b, f.id); acrumbs.append(b); if (i < arr.length - 1) acrumbs.append(' › '); });
   }
-  if (!list.length && !subs.length && !docs.length) { agrid.append(Object.assign(document.createElement('p'), { className: 'hint', textContent: searching ? 'No assets match.' : acur ? 'This folder is empty. Drag assets or folders here.' : all.length ? 'No assets here.' : 'Nothing saved yet. Pictures, video, sound and fonts you add to Sources, and text you save with Text Grab, show up here for later.' })); return; }
+  if (!list.length && !subs.length && !docs.length) { agrid.append(Object.assign(document.createElement('p'), { className: 'hint', textContent: searching ? 'No assets match.' : hv && !acur ? 'Nothing hidden here. Press the eye on an asset to hide it.' : acur ? 'This folder is empty. Drag assets or folders here.' : all.length ? 'No assets here.' : 'Nothing saved yet. Pictures, video, sound and fonts you add to Sources, and text you save with Text Grab, show up here for later.' })); return; }
   subs.forEach(f => {
     const c = document.createElement('div'); c.className = 'card2 fld'; c.draggable = true; c.title = f.name + ' (click to open, drag to move)';
     c.ondragstart = ev => { ev.dataTransfer.setData('text/sma-folder', f.id); ev.dataTransfer.effectAllowed = 'move'; };
     const t = document.createElement('div'); t.className = 'thumb'; t.textContent = '📁';
-    const count = all.filter(x => x.folder === f.id).length + allF.filter(x => x.parent === f.id).length + items.filter(i => i.type === 'write' && docFolder(i.id) === f.id).length;
+    const count = all.filter(x => x.folder === f.id && (hv || !srcHid(x))).length + allF.filter(x => x.parent === f.id && (hv || !fldHid(x))).length + items.filter(i => i.type === 'write' && docFolder(i.id) === f.id && (hv || !docHid(i))).length;
     let n;
     if (arenaming === f.id) { n = document.createElement('input'); n.value = f.name; n.className = 'rn'; n.maxLength = 60;
       const done = ok => { if (arenaming !== f.id) return; arenaming = null; if (ok) F().rename(f.id, n.value); else renderAssets(); };
@@ -122,7 +168,10 @@ function renderAssets() {
     const m = Object.assign(document.createElement('small'), { textContent: 'Folder · ' + count + (count === 1 ? ' item' : ' items') });
     const r = Object.assign(document.createElement('button'), { className: 'x r', textContent: '✎', title: 'Rename folder' }); r.onclick = ev => { ev.stopPropagation(); arenaming = f.id; renderAssets(); };
     const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '🗑', title: 'Delete folder (its contents move up; nothing in it is deleted)' }); x.onclick = ev => { ev.stopPropagation(); for (const i of items) if (i.type === 'write' && docFolder(i.id) === f.id) { if (f.parent) docMap[i.id] = f.parent; else delete docMap[i.id]; } saveDocs(); F().remove(f.id); };
-    c.onclick = () => { if (arenaming !== f.id) { acur = f.id; renderAssets(); } }; adrop(c, f.id); c.append(t, n, m, r, x); agrid.append(c);
+    const delF = () => { for (const i of items) if (i.type === 'write' && docFolder(i.id) === f.id) { if (f.parent) docMap[i.id] = f.parent; else delete docMap[i.id]; } saveDocs(); hid.delete('f:' + f.id); saveHid(); F().remove(f.id); };
+    cardMenu(c, () => [{ label: 'Open folder', fn: () => { acur = f.id; renderAssets(); } }, { label: 'Rename', fn: () => { arenaming = f.id; renderAssets(); } }, { label: hv ? 'Show again' : 'Hide', hint: '👁', fn: () => toggleHide('f:' + f.id) }, 'sep', ...moveItems('f', f.id), 'sep', { label: 'Delete folder', hint: '🗑', danger: true, fn: delF }]);
+    const ey = (hv && acur) ? null : eyeBtn('f:' + f.id);
+    c.onclick = () => { if (arenaming !== f.id) { acur = f.id; renderAssets(); } }; adrop(c, f.id); c.append(t, n, m, r, ...(ey ? [ey] : []), x); agrid.append(c);
   });
   list.forEach(a => {
     const c = document.createElement('div'); c.className = 'card2'; c.draggable = true; const t = document.createElement('div'); t.className = 'thumb';
@@ -134,7 +183,10 @@ function renderAssets() {
     const m = Object.assign(document.createElement('small'), { textContent: (akind[a.kind] || 'File') + ' · ' + ago(a.added) });
     const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '🗑', title: 'Remove from assets' });
     x.onclick = async ev => { ev.stopPropagation(); if (confirm(`Remove "${a.name}" from your assets?`)) SMA.delSource(a.id); };
-    c.onclick = () => { if (a.kind === 'image') SMA.setMode('design'); SMA.useSource(a); }; c.append(t, n, m, x); agrid.append(c);
+    const useA = () => { if (a.kind === 'image') SMA.setMode('design'); SMA.useSource(a); };
+    cardMenu(c, () => [{ label: 'Use', fn: useA }, { label: hv ? 'Show again' : 'Hide', hint: '👁', fn: () => toggleHide('s:' + a.id) }, 'sep', ...moveItems('s', a.id), 'sep', { label: 'Remove from assets', hint: '🗑', danger: true, fn: () => { if (confirm(`Remove "${a.name}" from your assets?`)) { hid.delete('s:' + a.id); saveHid(); SMA.delSource(a.id); } } }]);
+    const ey = (hv && acur) ? null : eyeBtn('s:' + a.id);
+    c.onclick = useA; c.append(t, n, m, ...(ey ? [ey] : []), x); agrid.append(c);
   });
   docs.forEach(i => {
     const c = document.createElement('div'); c.className = 'card2'; c.draggable = true; c.title = (i.name || 'Untitled') + ' (document: click to open, drag into a folder)';
@@ -143,7 +195,10 @@ function renderAssets() {
     const n = Object.assign(document.createElement('b'), { textContent: i.name || 'Untitled' }), m = Object.assign(document.createElement('small'), { textContent: 'Document · ' + ago(i.updated) });
     const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '🗑', title: 'Delete this document' });
     x.onclick = async ev => { ev.stopPropagation(); if (confirm(`Delete "${i.name || 'Untitled'}"? This cannot be undone.`)) { delete docMap[i.id]; saveDocs(); await Store.del(i.id); render(); } };
-    c.onclick = () => open(i.id); c.append(t, n, m, x); agrid.append(c);
+    const delD = async () => { if (confirm(`Delete "${i.name || 'Untitled'}"? This cannot be undone.`)) { delete docMap[i.id]; saveDocs(); hid.delete('p:' + i.id); saveHid(); await Store.del(i.id); render(); } };
+    cardMenu(c, () => [{ label: 'Open', fn: () => open(i.id) }, { label: hv ? 'Show again' : 'Hide', hint: '👁', fn: () => toggleHide('p:' + i.id) }, 'sep', ...moveItems('d', i.id), 'sep', { label: 'Delete', hint: '🗑', danger: true, fn: delD }]);
+    const ey = (hv && acur) ? null : eyeBtn('p:' + i.id);
+    c.onclick = () => open(i.id); c.append(t, n, m, ...(ey ? [ey] : []), x); agrid.append(c);
   });
 }
 agrid.addEventListener('dragover', ev => { if ([...ev.dataTransfer.types].includes('text/sma-doc')) { ev.preventDefault(); agrid.classList.add('over'); } });
@@ -154,6 +209,10 @@ SMA.subscribe(() => { if (document.body.classList.contains('home-mode')) renderA
 $('#h-atype').onchange = renderAssets; $('#h-search').addEventListener('input', renderAssets);
 $('#h-search').oninput = $('#h-type').onchange = render;
 $('#h-new').onclick = () => $('#new').click();
+const hbtn = $('#h-hidden'), hheads = [...document.querySelectorAll('#home .home-bar h2')];
+function setHv(on) { hv = on; acur = null; hbtn.textContent = on ? '← Back to Home' : 'Hidden items'; hbtn.classList.toggle('on', on);
+  hheads.forEach(h => { if (!h.dataset.t) h.dataset.t = h.textContent; h.textContent = on ? h.dataset.t + ' (hidden)' : h.dataset.t; }); render(); }
+hbtn.onclick = () => setHv(!hv);
 $('#h-newvideo').onclick = () => { window.SMA_video.reset(); SMA.setMode('video'); };
 $('#h-open').onclick = () => { SMA.setMode('design'); $('#open').click(); };
 SMA.setMode('home'); // scripts load in order, so (re)announce the starting mode now that this file is ready
