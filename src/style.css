@@ -910,3 +910,6 @@ dialog.pr-dlg{width:min(1000px,96vw);max-height:94vh;padding:0;border:1px solid 
 .vdraw-bar button{min-height:38px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:#2c2e3a;color:inherit;cursor:pointer}
 .vdraw-bar .vdraw-ok{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
 .vdraw-bar .vdraw-live{display:flex;align-items:center;gap:6px;font-size:13px;color:#ff6b6b;font-weight:700}
+/* hidden items: the eye button sits next to the trash button; the "move to" window */
+.card2 .x.eye{right:44px}.card2.fld .x.eye{right:76px}.home-actions #h-hidden.on{background:var(--acc);border-color:var(--acc);color:#fff}
+dialog.h-pick{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:300px;max-width:92vw}dialog.h-pick::backdrop{background:#000a}dialog.h-pick select{display:block;width:100%;margin:12px 0}.h-prow{display:flex;gap:8px;justify-content:flex-end}

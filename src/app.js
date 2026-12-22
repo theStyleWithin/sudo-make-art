@@ -493,12 +493,17 @@ window.SMA = { addSourceRec: (file, meta, folder) => addSource(file, meta, folde
 let folders = []; try { folders = JSON.parse(localStorage.getItem('sma-folders') || '[]'); } catch (e) {}
 let curFolder = null, renamingFolder = null;
 const picked = new Set(); let lastPick = null, visibleKeys = []; // tiles chosen with Ctrl/Shift-click, so several can be dragged at once
+// where things were before they were moved, so a move can be undone later ("Back" in the Home right-click menu). kind: s source, f folder, d document
+const moveLog = (() => { let a = []; try { a = JSON.parse(localStorage.getItem('sma-move-log') || '[]'); if (!Array.isArray(a)) a = []; } catch (e) { a = []; }
+  const save = () => { try { localStorage.setItem('sma-move-log', JSON.stringify(a.slice(-80))); } catch (e) { /* storage full or blocked */ } };
+  return { add(k, id, from) { a = a.filter(x => !(x.k === k && x.id === id)); a.push({ k, id, from: from || null, t: Date.now() }); a = a.slice(-80); save(); },
+    last: (k, id) => a.find(x => x.k === k && x.id === id) || null, drop(k, id) { a = a.filter(x => !(x.k === k && x.id === id)); save(); } }; })();
 const saveFolders = () => { try { localStorage.setItem('sma-folders', JSON.stringify(folders)); } catch (e) {} };
 const folderOf = id => folders.find(f => f.id === id);
 const validFolder = id => (id && folderOf(id) ? id : null);
 const inside = (id, anc) => { for (let f = folderOf(id), n = 0; f && n < 99; f = folderOf(f.parent), n++) if (f.id === anc) return true; return false; }; // is id anc or inside anc?
-async function moveSource(id, folder) { const sr = sources.find(x => x.id === id); if (!sr) return; sr.folder = folder; try { await dbDo('readwrite', st => st.put(sr)); } catch (e) {} renderSources(); }
-function moveFolder(id, parent) { const f = folderOf(id); if (!f || (parent && inside(parent, id)) || f.parent === parent) return; f.parent = parent; saveFolders(); renderSources(); }
+async function moveSource(id, folder, noLog) { const sr = sources.find(x => x.id === id); if (!sr) return; if (!noLog && (validFolder(sr.folder) || null) !== (folder || null)) moveLog.add('s', id, validFolder(sr.folder)); sr.folder = folder; try { await dbDo('readwrite', st => st.put(sr)); } catch (e) {} renderSources(); }
+function moveFolder(id, parent, noLog) { const f = folderOf(id); if (!f || (parent && inside(parent, id)) || f.parent === parent) return; if (!noLog) moveLog.add('f', id, validFolder(f.parent)); f.parent = parent; saveFolders(); renderSources(); }
 function newFolder() { const f = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: 'New folder', parent: curFolder }; folders.push(f); saveFolders(); renamingFolder = f.id; renderSources(); }
 function deleteFolder(id) { const f = folderOf(id); if (!f) return; const n = sources.filter(s => s.folder === id).length + folders.filter(x => x.parent === id).length;
   if (n && !confirm(`Delete the folder "${f.name}"? Its ${n} item${n > 1 ? 's' : ''} move up one level. Nothing in it is deleted.`)) return;
@@ -540,7 +545,7 @@ window.SMA.folders = {
   all: () => folders, of: folderOf, valid: validFolder, inside,
   make: parent => { const f = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: 'New folder', parent: validFolder(parent) }; folders.push(f); saveFolders(); renderSources(); return f; },
   rename: (id, name) => { const f = folderOf(id); if (f && name.trim()) { f.name = name.trim().slice(0, 60); saveFolders(); renderSources(); } },
-  remove: deleteFolder, moveFolder, moveSource,
+  remove: deleteFolder, moveFolder, moveSource, moves: moveLog,
 };
 function renderSources() {
   setTimeout(() => smaSubs.forEach(f => f()), 0);
