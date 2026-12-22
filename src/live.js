@@ -21,7 +21,7 @@ const KEY = 'sma-live';
 const I = (d, w = 20) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICON = {
   plus: I('<path d="M12 5v14M5 12h14"/>'), speaker: I('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/>'), speakerOff: I('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>'), gear: I('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>'),
-  trans: I('<path d="M4 5l6 7-6 7zM20 5l-6 7 6 7z"/>'), studio: I('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/>'), music: I('<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/>'),
+  trans: I('<path d="M4 5l6 7-6 7zM20 5l-6 7 6 7z"/>'), dual: I('<rect x="3" y="6" width="11" height="8" rx="1.5"/><rect x="15" y="3" width="6" height="12" rx="1.5"/><path d="M6 18h12"/>'), studio: I('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/>'), music: I('<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/>'),
   brush: I('<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>'), pen: I('<path d="M4 17c3-1 4-8 7-9s2 6 5 5 3-5 4-5"/>'), camera: I('<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M9 7l1.5-2h3L15 7"/>'), bell: I('<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>'),
   cam: I('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>'), mic: I('<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'), img: I('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4 18l5-5 4 4 3-3 4 4"/>'),
   screen: I('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'), media: I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>'), text: I('<path d="M5 6h14M12 6v13M9 19h6"/>'), color: I('<rect x="4" y="4" width="16" height="16" rx="2" fill="currentColor"/>'),
@@ -40,7 +40,7 @@ if (st.scenes && !st.cols) st.cols = [{ id: uid(), name: 'Untitled', scenes: st.
 st = Object.assign({ cols: [{ id: uid(), name: 'Untitled', scenes: [{ id: uid(), name: 'Scene 1', items: [] }], cur: 0, sel: null }], col: 0, set: {}, audio: [{ id: uid(), name: 'Mic/Aux', device: '', vol: 1, mute: false }], profiles: {}, trans: { type: 'cut', ms: 300 }, chbar: true, docks: { scenes: true, sources: true, mixer: true }, snap: { on: true, sens: 10, edge: true, other: true, center: false }, studio: false, music: { files: [], vol: 1, i: 0, shuffle: false, loop: 'all' } }, st);
 st.music = Object.assign({ files: [], vol: 1, i: 0, shuffle: false, loop: 'all' }, st.music);
 st.fs = [13, 15, 17].includes(+st.fs) ? +st.fs : 13;
-st.set = Object.assign({ res: '1280x720', fps: 30, vbr: 4500, abr: 160, encoder: 'x264', preset: 'veryfast', recFormat: 'mkv', alsoRecord: false }, st.set);
+st.set = Object.assign({ res: '1280x720', fps: 30, vbr: 4500, abr: 160, encoder: 'x264', preset: 'veryfast', recFormat: 'mkv', alsoRecord: false, keepRec: false, replayAuto: false, keepReplay: false, replaySecs: 20, dual: false, vres: '720x1280', vx: 50 }, st.set);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st, (k, v) => (k[0] === '_' || k === 'err' ? undefined : v))); } catch (e) {} };
 const colo = () => st.cols[Math.min(st.col, st.cols.length - 1)];
 const scene = () => colo().scenes[Math.min(colo().cur, colo().scenes.length - 1)];
@@ -61,10 +61,19 @@ function sizeCanvas(scale) {
   canvas.width = w; canvas.height = h; pvc.width = w; pvc.height = h;
 }
 sizeCanvas(false);
+// Dual output: a second, upright picture (for phones and short video) cut out of the main one. Drag it in its preview to choose which part is kept.
+const vcv = el('canvas', { id: 'lv-vcanvas', width: 720, height: 1280 }), vctx = vcv.getContext('2d');
+const vBox = el('div', { className: 'hc-pv', id: 'hc-vbox' }); vBox.append(el('div', { className: 'hc-lbl', textContent: 'Vertical (drag to choose the part that is kept)' }), el('div', { className: 'hc-stage' }));
+vBox.lastChild.append(vcv); $('#hc-preview').append(vBox);
+function sizeV() { const [w, h] = RES[st.set.vres] || RES['720x1280']; if (vcv.width !== w || vcv.height !== h) { vcv.width = w; vcv.height = h; } vBox.classList.toggle('on', !!st.set.dual); }
+function drawV() { if (!st.set.dual) return; const cw = canvas.width, ch = canvas.height, k = Math.max(vcv.width / cw, vcv.height / ch), sw = vcv.width / k, sh = vcv.height / k, sx = (cw - sw) * (st.set.vx / 100), sy = (ch - sh) / 2; vctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, vcv.width, vcv.height); }
+vcv.addEventListener('pointerdown', ev => { ev.preventDefault(); vcv.setPointerCapture(ev.pointerId); const x0 = ev.clientX, v0 = st.set.vx; const mv = e => { const r = vcv.getBoundingClientRect(), cw = canvas.width, ch = canvas.height, k = Math.max(vcv.width / cw, vcv.height / ch), sw = vcv.width / k, span = cw - sw; if (span <= 1) return; const srcDx = (e.clientX - x0) / r.width * sw; st.set.vx = Math.max(0, Math.min(100, v0 - srcDx / span * 100)); };
+  const up = () => { vcv.removeEventListener('pointermove', mv); vcv.removeEventListener('pointerup', up); save(); }; vcv.addEventListener('pointermove', mv); vcv.addEventListener('pointerup', up); });
 
 // ---------- audio ----------
 let actx = null, mixDest = null; const inputs = new Map(); // audio input id -> { stream, gain, an }
-const ensureAudio = () => { if (!actx) { actx = new AudioContext({ sampleRate: 48000 }); mixDest = actx.createMediaStreamDestination(); } if (actx.state === 'suspended') actx.resume(); return actx; };
+// a silent tone is kept playing in the mix: with no working microphone the recorder would otherwise wait for sound forever and write nothing
+const ensureAudio = () => { if (!actx) { actx = new AudioContext({ sampleRate: 48000 }); mixDest = actx.createMediaStreamDestination(); const sil = actx.createOscillator(), sg = actx.createGain(); sg.gain.value = 0; sil.connect(sg); sg.connect(mixDest); sil.start(); } if (actx.state === 'suspended') actx.resume(); return actx; };
 let deskReady = null, deskHooked = false;
 async function openDesk(a) { // desktop audio: on Linux raw sound from the main process, on Windows system loopback from the screen-capture API
   const api = window.sma && window.sma.deskaudio, gain = actx.createGain(), an = actx.createAnalyser(); an.fftSize = 512; gain.gain.value = a.mute ? 0 : a.vol; gain.connect(an); gain.connect(mixDest);
@@ -187,7 +196,7 @@ function loop() {
   clearInterval(timer); timer = setInterval(() => {
     paint(ctx, progScene());
     if (fadeAt) { const k = (performance.now() - fadeAt) / st.trans.ms; if (k >= 1) fadeAt = 0; else { ctx.globalAlpha = 1 - k; ctx.drawImage(snapCv, 0, 0); ctx.globalAlpha = 1; } }
-    drawPen(ctx); if (st.studio) paint(pctx, scene());
+    drawPen(ctx); if (st.studio) paint(pctx, scene()); drawV();
     meters(); overlay();
   }, 1000 / st.set.fps);
 }
@@ -233,7 +242,7 @@ function chbar() {
   $('#hc-chbar').classList.toggle('off', !st.chbar); $('#hc-chtoggle').textContent = st.chbar ? '⌃' : '⌄';
   const box = $('#hc-chlist'); box.textContent = ''; if (!st.chbar) return;
   channels.forEach(c => {
-    const d = status.dests && status.dests.find(x => x.id === c.id), chip = el('div', { className: 'hc-chip' + (c.enabled ? ' on' : '') });
+    const d = status.dests && status.dests.find(x => x.id === c.id || x.id === 'v:' + c.id), chip = el('div', { className: 'hc-chip' + (c.enabled ? ' on' : '') });
     const av = el('span', { className: 'hc-av', textContent: (c.name.trim()[0] || '?').toUpperCase() }); const nm = el('span', { className: 'hc-chn', textContent: c.name, title: kindName[c.type] + ' · ' + (c.enabled ? 'goes live with Go Live (click to switch off)' : 'switched off (click to switch on)') });
     chip.append(av, nm); if (d && d.state !== 'stopped') chip.append(el('span', { className: 'hc-pill ' + d.state, textContent: ({ live: 'Online', starting: 'Connecting', retrying: 'Retrying', failed: 'Failed' })[d.state] || '' }));
     chip.onclick = async () => { c.enabled = !c.enabled; await persistChannels(); if (status.live) { try { if (c.enabled) await api.destStart(c.id); else await api.destStop(c.id); } catch (e) { notify(clean(e)); } } chbar(); };
@@ -271,7 +280,7 @@ function channelDialog(existing) {
       const build = () => { box.textContent = ''; box.append(field('URL', tp, true), field('', url)); const w = el('div', { className: 'hc-inl' }); w.append(key, eye); box.append(field('Stream Key', w, c.type.startsWith('rtmp'), c.type === 'srt' ? 'Sent as the SRT stream id (optional).' : ''));
         const ap = el('div', { className: 'hc-row' }), apc = el('div', { className: 'hc-cell' }); apc.append(check('Auto-paste stream key only', autopaste, v => { autopaste = v; }, 'Even if you copy along with the URL, only the stream key will be entered automatically.')); ap.append(el('label'), apc); box.append(ap);
         if (c.type.startsWith('rtmp')) { const u = el('input', { value: c.user, placeholder: 'optional' }), p = el('input', { type: 'password', value: c.pass, placeholder: 'optional' }); u.oninput = () => { c.user = u.value; }; p.oninput = () => { c.pass = p.value; }; box.append(field('ID', u), field('Password', p)); }
-        box.append(field('Stream Name', name, true)); ok(); };
+        box.append(field('Stream Name', name, true)); const vr = el('div', { className: 'hc-row' }), vc = el('div', { className: 'hc-cell' }); vc.append(check('Send the vertical picture (Dual output)', !!c.vertical, v => { c.vertical = v; }, 'Used only when Dual output is on. Otherwise this channel gets the normal picture.')); vr.append(el('label'), vc); box.append(vr); ok(); };
       tp.onchange = () => { c.type = tp.value; build(); }; build();
     } });
 }
@@ -516,7 +525,7 @@ function tipsDialog() { dlg({ title: 'Mouse and keyboard tips', buttons: [{ labe
 
 // ---------- settings (HopCast's tabbed window) ----------
 // the Settings window: the same tabs, order and look as HopCast's (General, Output, Audio, Video, Hotkeys, Accessibility, Advanced), with OK / Apply / Cancel / Reset
-const SETDEF = () => ({ set: { res: '1280x720', fps: 30, vbr: 4500, abr: 160, encoder: 'x264', preset: 'veryfast', recFormat: 'mkv', alsoRecord: false }, snap: { on: true, sens: 10, edge: true, other: true, center: false }, trans: { type: 'cut', ms: 300 }, fs: 13 });
+const SETDEF = () => ({ set: { res: '1280x720', fps: 30, vbr: 4500, abr: 160, encoder: 'x264', preset: 'veryfast', recFormat: 'mkv', alsoRecord: false, keepRec: false, replayAuto: false, keepReplay: false, replaySecs: 20, dual: false, vres: '720x1280', vx: 50 }, snap: { on: true, sens: 10, edge: true, other: true, center: false }, trans: { type: 'cut', ms: 300 }, fs: 13 });
 const setSnap = () => JSON.stringify({ set: st.set, snap: st.snap, trans: st.trans, fs: st.fs, dev: st.audio.map(a => [a.id, a.device]) });
 function setRestore(js) { const o = JSON.parse(js); Object.assign(st.set, o.set); st.snap = o.snap; st.trans = o.trans; st.fs = o.fs; (o.dev || []).forEach(([id, d]) => { const a = st.audio.find(x => x.id === id); if (a) a.device = d; }); sizeCanvas(true); loop(); applyFs(); save(); bottom(); render(); }
 function applyFs() { $('#liveview').style.setProperty('--hc-fs', (st.fs || 13) + 'px'); }
@@ -539,7 +548,7 @@ function settingsDialog(startTab) {
       draw = () => { nav.textContent = ''; tabs.forEach(tb => { const b = el('button', { textContent: tb, className: tb === cur ? 'on' : '' }); b.onclick = () => { cur = tb; draw(); }; nav.append(b); }); page.textContent = ''; page.scrollTop = 0;
         if (cur === 'General') {
           sec(page, 'General'); page.append(field('Language', selectBox([['en', 'English']], 'en', () => {})));
-          sec(page, 'Output'); page.append(check('Automatically record when streaming', S.alsoRecord, v => { S.alsoRecord = v; save(); }));
+          sec(page, 'Output'); page.append(check('Automatically record when streaming', S.alsoRecord, v => { S.alsoRecord = v; save(); }), check('Keep recording when stream stops', S.keepRec, v => { S.keepRec = v; save(); }), check('Automatically start replay buffer when streaming', S.replayAuto, v => { S.replayAuto = v; save(); }), check('Keep replay buffer active when stream stops', S.keepReplay, v => { S.keepReplay = v; save(); }));
           sec(page, 'Source Alignment Snapping'); page.append(check('Enable', st.snap.on, v => { st.snap.on = v; save(); }), field('Snap Sensitivity', numBox(st.snap.sens, 1, 50, 0.5, v => { st.snap.sens = v || 10; save(); })), check('Snap Sources to edge of screen', st.snap.edge, v => { st.snap.edge = v; save(); }), check('Snap Sources to other sources', st.snap.other, v => { st.snap.other = v; save(); }), check('Snap Sources to horizontal and vertical center', st.snap.center, v => { st.snap.center = v; save(); }));
           if (tr) { const tb = el('div'); sec(page, 'System Tray'); page.append(tb);
             tr.prefs().then(tp => { if (tp.supported === false) tb.append(el('p', { className: 'hc-bad', textContent: 'No system tray was found on this desktop (GNOME needs the AppIndicator extension), so the window will not be hidden to the tray.' })); const set = (k, v) => { tp[k] = v; tr.set({ [k]: v }).then(n => Object.assign(tp, n)); };
@@ -551,10 +560,12 @@ function settingsDialog(startTab) {
         if (cur === 'Output') { sec(page, 'Streaming'); page.append(field('Video Bitrate (kbps)', nf('vbr', 300, 60000)), field('Audio Bitrate (kbps)', nf('abr', 32, 512)), field('Encoder', sel('encoder', [['x264', 'x264 (software)'], ...(info.nvenc ? [['nvenc', 'NVIDIA NVENC']] : [])])), field('x264 speed', sel('preset', [['ultrafast', 'Fastest'], ['superfast', 'Very fast'], ['veryfast', 'Fast (default)'], ['faster', 'Balanced'], ['fast', 'Better quality']])),
             el('p', { className: 'hc-hint hc-ind', textContent: 'The picture is encoded once and shared by every channel, so more channels do not add CPU load, only upload. Sending over ' + info.protocols.map(x => x.toUpperCase()).join(', ') + ' (FFmpeg: ' + (info.ffmpeg || '?') + ').' }));
           const dir = el('button', { textContent: info.recordDir || 'Choose…', className: 'hc-pathbtn' }); dir.onclick = async () => { const p = await api.pickDir(); if (p) { info.recordDir = p; dir.textContent = p; } };
-          sec(page, 'Recording'); page.append(field('Recording Path', dir), field('Recording Format', sel('recFormat', [['mkv', 'MKV (safe if the app closes)'], ['mp4', 'MP4']]))); }
+          sec(page, 'Recording'); page.append(field('Recording Path', dir), field('Recording Format', sel('recFormat', [['mkv', 'MKV (safe if the app closes)'], ['mp4', 'MP4']])));
+          sec(page, 'Replay Buffer'); page.append(field('Maximum Replay Time (seconds)', nf('replaySecs', 5, 600)), el('p', { className: 'hc-hint hc-ind', textContent: 'The last seconds are kept in memory while you are live or recording. Rec ▾ → Save replay (or the Save Replay button) writes them to a file next to your recordings. About ' + Math.round(S.vbr * S.replaySecs / 8 / 1024) + ' MB at this bitrate.' })); }
         if (cur === 'Audio') { sec(page, 'Audio inputs'); st.audio.forEach(a => { if (a.kind === 'desk') { page.append(field(a.name, el('span', { className: 'hc-plain', textContent: a.source ? a.source : 'Everything you hear (default output)' }))); return; } const s = el('select'); s.add(new Option(a.device ? 'Chosen input' : 'Default', a.device || '')); s.value = a.device || ''; s.onfocus = async () => { const ds = await audioDevices(); s.textContent = ''; s.add(new Option('Default', '')); ds.forEach(x => s.add(new Option(x.label || 'Input', x.deviceId))); s.value = a.device || ''; }; s.onchange = () => { a.device = s.value; save(); if (status.live) openInput(a); }; const w = el('div', { className: 'hc-sel' }); w.append(s, el('i', { innerHTML: ICON.chev })); page.append(field(a.name, w)); });
           page.append(el('p', { className: 'hc-hint hc-ind', textContent: 'Inputs are opened when you go live or record, not before. Add more with + in Sources (Audio Input Capture or Audio Output Capture).' })); }
-        if (cur === 'Video') { sec(page, 'Video'); page.append(field('Base (Canvas) Resolution', sel('res', Object.keys(RES).map(k => [k, k.replace('x', ' × ') + (RES[k][1] > RES[k][0] ? ' (vertical)' : '')]))), field('Common FPS Values', sel('fps', [[24, '24'], [30, '30'], [60, '60']])), el('p', { className: 'hc-hint hc-ind', textContent: 'Changes apply the next time you go live. Sources are scaled to the new size.' })); }
+        if (cur === 'Video') { sec(page, 'Video'); page.append(field('Base (Canvas) Resolution', sel('res', Object.keys(RES).map(k => [k, k.replace('x', ' × ') + (RES[k][1] > RES[k][0] ? ' (vertical)' : '')]))), field('Common FPS Values', sel('fps', [[24, '24'], [30, '30'], [60, '60']])), el('p', { className: 'hc-hint hc-ind', textContent: 'Changes apply the next time you go live. Sources are scaled to the new size.' }));
+          sec(page, 'Dual output'); page.append(check('Use dual output', S.dual, v => { S.dual = v; sizeV(); sidebar(); save(); }), field('Vertical Resolution', sel('vres', [['540x960', '540 × 960'], ['720x1280', '720 × 1280'], ['1080x1920', '1080 × 1920']])), el('p', { className: 'hc-hint hc-ind', textContent: 'A second, upright picture is cut out of the main one and encoded on its own. Drag it in its preview to choose the part that is kept. Channels set to "Send the vertical picture" get it, and a recording makes a second file ending in -vertical.' })); }
         if (cur === 'Hotkeys') { sec(page, 'Mouse and keyboard'); [['Click', 'Select a source'], ['Drag', 'Move a source'], ['Drag a corner', 'Resize (Shift keeps the shape)'], ['Alt + drag', 'Ignore snapping'], ['Double-click', 'Properties of a source'], ['Double-click name', 'Rename it'], ['Right-click', 'The menu of what is under it'], ['Esc', 'Stop drawing, close menus and windows']].forEach(([k, v]) => page.append(field(k, el('span', { className: 'hc-plain', textContent: v })))); page.append(el('p', { className: 'hc-hint hc-ind', textContent: 'Your own key bindings are not available yet.' })); }
         if (cur === 'Accessibility') { sec(page, 'Text'); page.append(field('Text size', selectBox([[13, 'Normal'], [15, 'Large'], [17, 'Extra large']], st.fs || 13, v => { st.fs = +v; applyFs(); save(); })), el('p', { className: 'hc-hint hc-ind', textContent: 'Makes the text in the panels, lists and menus of this screen bigger.' })); }
         if (cur === 'Advanced') { sec(page, 'Backups'); const b1 = el('button', { textContent: 'Back up settings now', className: 'hc-pathbtn' }), b2 = el('button', { textContent: 'Restore a backup…', className: 'hc-pathbtn' }); b1.onclick = backupNow; b2.onclick = () => { d.close(); restoreDialog(); }; page.append(field('Settings', b1), field('', b2), el('p', { className: 'hc-hint hc-ind', textContent: 'A backup holds your scenes, sources, audio and output settings (never your stream keys).' }));
@@ -570,6 +581,7 @@ async function restoreDialog() {
 }
 
 // ---------- right-hand tool column ----------
+function toggleDual() { st.set.dual = !st.set.dual; sizeV(); save(); sidebar(); if (status.live) notify('Dual output starts the next time you go live or record.'); }
 function toggleStudio() { st.studio = !st.studio; if (st.studio) progId = scene().id; else switchProgram(scene().id); save(); render(); }
 // the Design tools on a see-through page over the live picture (src/vdraw.js); the result becomes a picture on top of the scene
 let holdRt = false;
@@ -595,6 +607,7 @@ function sidebar() {
   const bar = $('#hc-side'); bar.textContent = '';
   const btn = (icon, title, on, fn, badge) => { const b = el('button', { innerHTML: ICON[icon], title, className: 'hc-tool' + (on ? ' on' : '') }); b.setAttribute('aria-label', title); if (badge) b.append(el('i', { className: 'hc-badge2', textContent: String(badge) })); b.onclick = fn; bar.append(b); return b; };
   btn('studio', 'Studio mode: set up the next scene before it goes out', st.studio, toggleStudio);
+  btn('dual', 'Dual output: a second, upright picture for phones and short video', st.set.dual, toggleDual);
   btn('music', 'Music Playlist: show or hide the panel (plays files from Sources into the mix)', visible('music'), () => toggleDock('music'));
   btn('pen', 'Draw on the picture with all the Design tools (pens, shapes, text, styles, tables...). It shows on the stream as you draw', false, drawOnStream);
   if (window.sma.pinpoint) btn('camera', 'Sudo Take Screenshot: freeze the screen and point at a picture', false, pinpointShot);
@@ -630,20 +643,28 @@ function bottom() { $('#hc-res').innerHTML = `<b>${st.set.res}</b> · <b>${st.se
 $('#hc-resgear').onclick = () => settingsDialog('Video');
 let cpu = 0; setInterval(async () => { if (!document.body.classList.contains('live-mode') && !status.live) return; try { cpu = await api.cpu(); $('#hc-cpu').innerHTML = `CPU ${cpu.toFixed(1)}% <i>${ICON.chev}</i>`; } catch (e) {} }, 2000);
 $('#hc-cpu').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(), s = status.stats || {}; showMenu(r.left, r.top - 130, [{ label: 'CPU: ' + cpu.toFixed(1) + '%', disabled: true, fn: () => {} }, { label: 'Frame rate: ' + (status.live ? Math.round(s.fps || 0) : st.set.fps) + ' fps', disabled: true, fn: () => {} }, { label: 'Bitrate: ' + (status.live && s.bitrate ? s.bitrate : '—'), disabled: true, fn: () => {} }, { label: 'Dropped frames: ' + (s.drop || 0), disabled: true, fn: () => {} }]); };
-let recorder = null, q = Promise.resolve(), tick = null;
-function startRecorder() {
-  const stream = canvas.captureStream(st.set.fps); ensureAudio(); mixDest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+let recorder = null, vrecorder = null, q = Promise.resolve(), tick = null;
+function startRecorder(k) {
+  const v = k === 'v', stream = (v ? vcv : canvas).captureStream(st.set.fps); ensureAudio(); mixDest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
   const mime = ['video/webm;codecs=h264,opus', 'video/webm;codecs=vp8,opus'].find(m => MediaRecorder.isTypeSupported(m)) || 'video/webm';
-  recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.min(40e6, st.set.vbr * 1000 * 1.6), audioBitsPerSecond: 192000 });
-  recorder.ondataavailable = e => { if (e.data && e.data.size) q = q.then(() => e.data.arrayBuffer()).then(b => api.chunk(b)); }; recorder.start(250);
+  const r = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.min(40e6, vBitrate(v) * 1000 * 1.6), audioBitsPerSecond: 192000 });
+  r.ondataavailable = e => { if (e.data && e.data.size) q = q.then(() => e.data.arrayBuffer()).then(b => api.chunk(b, v ? 'v' : 'h')); }; r.start(250); if (v) vrecorder = r; else recorder = r;
 }
-function stopRecorder() { if (recorder && recorder.state !== 'inactive') recorder.stop(); recorder = null; }
+const vBitrate = v => (v ? Math.max(300, Math.round(st.set.vbr * 0.6)) : st.set.vbr);
+function stopRecorder() { for (const r of [recorder, vrecorder]) if (r && r.state !== 'inactive') r.stop(); recorder = vrecorder = null; }
 async function begin() { flash(''); if (!timer) loop(); // started from the tray without opening this screen: start drawing
-  await Promise.all(st.audio.map(a => inputs.has(a.id) ? 0 : openInput(a))); ensureAudio(); await api.start({ ...st.set, w: canvas.width, h: canvas.height }); startRecorder(); }
+  await Promise.all(st.audio.map(a => inputs.has(a.id) ? 0 : openInput(a))); ensureAudio(); sizeV(); const dual = st.set.dual ? { ...st.set, w: vcv.width, h: vcv.height, vbr: vBitrate(true) } : null; await api.start({ ...st.set, w: canvas.width, h: canvas.height }, dual); startRecorder('h'); if (dual) startRecorder('v'); if (st.set.replayAuto) { try { await api.replayStart(st.set.replaySecs); } catch (e) {} } }
 function yesNo(text, yes) { dlg({ buttons: [{ label: 'Yes', fn: yes }, { label: 'No' }], body: box => box.append(el('p', { className: 'hc-hint big center', textContent: text })) }); }
 async function goLive(force) {
   try {
-    if (status.live) { await end(); return; }
+    const onCh = channels.filter(c => c.enabled), hasCh = (status.dests || []).filter(d => d.kind === 'channel'), recOn = (status.dests || []).some(d => d.id === 'record');
+    if (status.live) {
+      if ((st.set.keepRec && recOn) || (st.set.keepReplay && status.replay)) { // only the channels stop (or start again); the recording and the replay buffer carry on
+        if (hasCh.length) { for (const d of hasCh) { try { await api.destStop(d.id); } catch (e) {} } } else for (const c of onCh) { try { await api.destStart(c.id); } catch (e) { notify(clean(e)); } }
+        return;
+      }
+      await end(); return;
+    }
     const on = channels.filter(c => c.enabled); if (!on.length && !st.set.alsoRecord) { flash('Switch on a channel first (click it in the bar at the top, or add one), or press Rec.'); if (!channels.length) channelDialog(); return; }
     if (force !== true && !progScene().items.some(i => ['screen', 'camera', 'image', 'media', 'color'].includes(i.kind) && i.visible !== false)) { yesNo('It looks like you haven\'t added any video sources yet, so you will only be outputting a blank screen.\nAre you sure you want to do this?\n\nYou can add sources by clicking the + icon in the Sources box at any time.', () => goLive(true)); return; }
     await begin(); for (const c of on) { try { await api.destStart(c.id); } catch (e) { notify(clean(e)); } } if (st.set.alsoRecord) await api.recordStart(st.set.recFormat);
@@ -652,15 +673,18 @@ async function goLive(force) {
 async function recToggle(ev, menu) {
   try {
     const has = status.dests && status.dests.find(d => d.id === 'record');
-    if (has) { await api.recordStop(); if (!status.dests.some(d => d.kind === 'channel')) await end(); return; }
+    if (has && !menu) { await api.recordStop(); if (!status.dests.some(d => d.kind === 'channel') && !(st.set.keepReplay && status.replay)) await end(); return; }
     // not recording yet: choose video or audio only (MP3)
     const go = async fmt => { try { if (!status.live) await begin(); await api.recordStart(fmt); } catch (e) { notify(clean(e)); } };
     if (!menu) return go(st.set.recFormat); // the Rec button starts recording at once; the arrow next to it offers video or audio only
     const r = $('#hc-recmore').getBoundingClientRect();
-    showMenu(r.left - 120, r.top - 90, [{ label: 'Record video (' + String(st.set.recFormat).toUpperCase() + ')', fn: () => go(st.set.recFormat) }, { label: 'Record audio only (MP3)', fn: () => go('mp3') }]);
+    showMenu(r.left - 120, r.top - 150, [...(has ? [] : [{ label: 'Record video (' + String(st.set.recFormat).toUpperCase() + ')', fn: () => go(st.set.recFormat) }, { label: 'Record audio only (MP3)', fn: () => go('mp3') }, 'sep']), { label: status.replay ? 'Stop replay buffer' : 'Start replay buffer (' + st.set.replaySecs + ' s)', fn: replayToggle }, { label: 'Save replay', disabled: !status.replay, fn: replaySave }]);
   } catch (e) { notify(clean(e)); }
 }
 async function end() { stopRecorder(); await new Promise(r => setTimeout(r, 450)); await q.catch(() => {}); await api.stop(); st.audio.forEach(a => closeInput(a.id)); mixer(); }
+async function replayToggle() { try { if (!status.live) { await begin(); } if (status.replay) await api.replayStop(); else await api.replayStart(st.set.replaySecs); } catch (e) { notify(clean(e)); } }
+async function replaySave() { try { const f = await api.replaySave(st.set.recFormat === 'mp4' ? 'mp4' : 'mkv'); notify('Replay saved: ' + String(f).split(/[\\/]/).pop()); } catch (e) { notify(clean(e)); } }
+$('#hc-replay').onclick = replaySave;
 $('#lv-go').onclick = () => goLive(); $('#lv-rec').onclick = ev => recToggle(ev, false); $('#hc-recmore').onclick = ev => recToggle(ev, true);
 const fmtT = ms => { const s = Math.floor(ms / 1000), p = n => String(n).padStart(2, '0'); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; };
 const told = new Set();
@@ -669,7 +693,7 @@ api.onStatus(s => {
   if (was && !status.live) { stopRecorder(); if (status.error) notify('Stopped: ' + status.error); }
   (status.dests || []).forEach(d => { const k = d.id + d.state + d.error; if ((d.state === 'failed' || (d.state === 'retrying' && d.error)) && d.error && !told.has(k)) { told.add(k); notify((d.kind === 'record' ? 'Recording' : d.name) + ': ' + d.error); } });
   const rec = status.dests && status.dests.find(d => d.id === 'record');
-  $('#lv-go').textContent = status.live ? 'Stop' : 'Go Live'; $('#lv-go').classList.toggle('live', !!status.live); $('#lv-rec').textContent = rec ? 'Stop Rec' : 'Rec'; $('#lv-rec').classList.toggle('on', !!rec); $('#hc-live').classList.toggle('on', !!status.live);
+  const chOn = (status.dests || []).some(d => d.kind === 'channel'), keep = status.live && ((st.set.keepRec && rec) || (st.set.keepReplay && status.replay)), goOn = keep ? chOn : !!status.live; $('#lv-go').textContent = goOn ? 'Stop' : 'Go Live'; $('#lv-go').classList.toggle('live', goOn); const rp = $('#hc-replay'); rp.hidden = !(status.live && status.replay); $('#lv-rec').textContent = rec ? 'Stop Rec' : 'Rec'; $('#lv-rec').classList.toggle('on', !!rec); $('#hc-live').classList.toggle('on', !!status.live);
   clearInterval(tick); if (status.live) tick = setInterval(() => { $('#hc-time').textContent = fmtT(Date.now() - status.since); }, 500); else $('#hc-time').textContent = '00:00:00';
   chbar(); scenesList();
 });

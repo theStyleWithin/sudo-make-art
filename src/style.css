@@ -995,3 +995,6 @@ body.hc-dragging{user-select:none;cursor:grabbing}
 #ctxmenu.hc button.chk::before{content:'';position:absolute;left:14px;top:50%;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg)}
 #ctxmenu.hc hr{border-top:1px solid #1e1e1e;margin:4px 0}
 #hc-main.locked .hc-split{cursor:default}
+
+#hc-bottom .hc-replay{background:#444!important;font-weight:700;height:32px;padding:0 14px!important;border-radius:3px}#hc-bottom .hc-replay[hidden]{display:none}
+#hc-pgbox{display:flex}#hc-vbox{flex:0 0 auto;width:auto;max-width:34%}#hc-vbox:not(.on){display:none!important}#hc-vbox canvas{cursor:ew-resize;height:100%;width:auto;max-height:100%}
