@@ -594,7 +594,17 @@
         <label id="mk-base-row" hidden>Baseline, down the picture <span class="rv"><input type="range" id="mk-base" min="50" max="95" step="1"><span id="mk-base-v"></span>%</span></label>
         <label class="chk"><input type="checkbox" id="mk-fill"> If a letter is missing, borrow it from the other case</label>
       </details>
-      <div class="mk-btns"><button id="mk-save" class="pri" disabled>Save .ttf</button><button id="mk-add" disabled title="Keep it in your Sources so you can pick it in Text styles, Design and Sudo Write">Add to my fonts</button></div>
+      <label>Save as <select id="mk-fmt">
+        <option value="ttf">TrueType (.ttf): works almost everywhere</option>
+        <option value="otf">OpenType (.otf): design and print apps</option>
+        <option value="woff2">WOFF2 (.woff2): websites</option>
+        <option value="woff">WOFF (.woff): websites, older browsers</option>
+        <option value="eot">EOT (.eot): very old Internet Explorer</option>
+        <option value="svg">SVG font (.svg): some older browsers and tools</option>
+        <option value="css">CSS (.css): a stylesheet with the font inside</option>
+        <option value="zip">All of these in one .zip</option>
+      </select></label>
+      <div class="mk-btns"><button id="mk-save" class="pri" disabled>Save font</button><button id="mk-add" disabled title="Keep it in your Sources so you can pick it in Text styles, Design and Sudo Write">Add to my fonts</button></div>
       <p id="mk-stat" class="hint"></p>
     </div>
   </div>
