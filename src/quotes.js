@@ -28,7 +28,7 @@ const OTHERS = [
   ['The best tool is the one that gets out of your way.', '', 'deep'],
   ['Be gentle with yourself. You are running on a brain that also has to remember passwords.', '', 'deep'],
   ['Taste is a muscle. Make a lot of things and it gets stronger.', '', 'deep'],
-  ['Just because you can doesn’t mean you should.', '', 'deep'],
+  ['Just because you can doesn’t mean you should.', 'the author of Sudo Make Art’s mom’s favorite quote', 'deep'],
   ['Deleting the layer you love is the hardest and most useful edit there is.', '', 'deep'],
   ['Your art does not need an audience to be real. But a cat helps.', '', 'fun'],
   ['Be the kind of person your dog thinks you are, and your draft folder thinks you will become.', '', 'fun'],
