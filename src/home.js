@@ -209,6 +209,23 @@ SMA.subscribe(() => { if (document.body.classList.contains('home-mode')) renderA
 $('#h-atype').onchange = renderAssets; $('#h-search').addEventListener('input', renderAssets);
 $('#h-search').oninput = $('#h-type').onchange = render;
 $('#h-new').onclick = () => $('#new').click();
+// collapse / expand the Recents and Assets sections (remembered; searching opens them so results are never hidden)
+const COLK = 'sma-home-collapsed'; let col = {}; try { col = JSON.parse(localStorage.getItem(COLK) || '{}') || {}; } catch (e) { col = {}; }
+const secs = [];
+function addCollapse(key, name, host, first, targets, extras) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'h-col' });
+  host.insertBefore(b, first); secs.push({ key, name, b, targets, extras });
+  b.onclick = () => { col[key] = !col[key]; try { localStorage.setItem(COLK, JSON.stringify(col)); } catch (e) { /* not remembered */ } applyCol(); };
+}
+function applyCol() {
+  const searching = !!$('#h-search').value.trim();
+  for (const s of secs) { const c = !!col[s.key] && !searching; s.targets().forEach(e => e.classList.toggle('col', c)); s.extras().forEach(e => e.classList.toggle('col', c));
+    s.b.textContent = c ? '▸ Expand' : '▾ Collapse'; s.b.title = (c ? 'Show ' : 'Hide ') + s.name + (c ? '' : ' (they come back when you press Expand)'); s.b.setAttribute('aria-expanded', String(!c)); }
+}
+{ const rh = $('#h-type'), host = document.createElement('span'); host.className = 'h-aright'; rh.before(host); host.append(rh);
+  addCollapse('recents', 'Recents', host, rh, () => [$('#h-grid')], () => [rh]);
+  addCollapse('assets', 'Assets', abar.querySelector('.h-aright'), abar.querySelector('#h-anew'), () => [acrumbs, agrid], () => [abar.querySelector('#h-anew'), abar.querySelector('#h-atype')]); }
+$('#h-search').addEventListener('input', applyCol); applyCol();
 const hbtn = $('#h-hidden'), hheads = [...document.querySelectorAll('#home .home-bar h2')];
 function setHv(on) { hv = on; acur = null; hbtn.textContent = on ? '← Back to Home' : 'Hidden items'; hbtn.classList.toggle('on', on);
   hheads.forEach(h => { if (!h.dataset.t) h.dataset.t = h.textContent; h.textContent = on ? h.dataset.t + ' (hidden)' : h.dataset.t; }); render(); }
