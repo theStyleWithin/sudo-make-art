@@ -53,7 +53,7 @@ window.addEventListener('resize', () => { if (document.body.classList.contains('
 // ---------- opening a video ----------
 async function load(i) {
   info = i; dur = i.duration; fps = i.fps > 1 ? i.fps : 25; kf = null; start = 0; end = dur; vs = 0; ve = dur; thumbCache.clear(); lastOut = null; $('#vt-reveal').hidden = true; $('#vt-prog').value = 0; $('#vt-fallback').hidden = true; previewNote = false;
-  $('#vt-name').textContent = i.name; $('#vt-info').textContent = `${i.width}×${i.height} · ${i.vcodec}${i.acodec ? ' + ' + i.acodec : ' (no sound)'} · ${fps.toFixed(fps % 1 ? 2 : 0)} fps · ${short(dur)} · ${fmtBytes(i.size)}`;
+  $('#vt-name').textContent = i.name; $('#vt-clear').hidden = false; $('#vt-info').textContent = `${i.width}×${i.height} · ${i.vcodec}${i.acodec ? ' + ' + i.acodec : ' (no sound)'} · ${fps.toFixed(fps % 1 ? 2 : 0)} fps · ${short(dur)} · ${fmtBytes(i.size)}`;
   $('#vtr-stage').classList.add('on'); vid.src = i.url; vid.volume = +$('#vt-vol').value; vid.load(); $('#vt-go').disabled = false; $('#vtr-stat').textContent = 'Drag the purple box to slide it, or pull its edges to resize it. Everything outside the box is cut. Then press Trim.'; $('#vt-mute').disabled = !i.acodec; if (!i.acodec) $('#vt-mute').checked = false;
   layout(); $('#vt-zlab').textContent = 'whole video';
   const token = i.token; api.keyframes(token).then(k => { if (info && info.token === token) { kf = k; layout(); } }).catch(() => {});
@@ -61,6 +61,11 @@ async function load(i) {
 }
 async function openDialog() { try { const i = await api.pick(); if (i) await load(i); } catch (e) { $('#vtr-stat').textContent = clean(e); } }
 $('#vt-open').onclick = openDialog;
+function clearVideo() { // a clean slate: the video leaves the workspace; the file on the computer is not touched
+  if (busy) return; info = null; dur = 0; kf = null; start = end = vs = ve = 0; thumbReq++; thumbCache.clear(); lastOut = null; previewNote = false; vid.pause(); vid.removeAttribute('src'); vid.load();
+  $('#vtr-stage').classList.remove('on'); $('#vt-name').textContent = ''; $('#vt-info').textContent = ''; $('#vt-clear').hidden = true; $('#vt-go').disabled = true; $('#vt-reveal').hidden = true; $('#vt-fallback').hidden = true; $('#vt-prog').value = 0; $('#vt-strip').textContent = ''; $('#vt-zlab').textContent = ''; $('#vtr-stat').textContent = 'Open a video to begin.'; layout();
+}
+$('#vt-clear').onclick = clearVideo;
 const view = $('#vtrimview');
 view.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); $('#vtr-stage').classList.add('drop'); } });
 view.addEventListener('dragleave', e => { if (!view.contains(e.relatedTarget)) $('#vtr-stage').classList.remove('drop'); });
