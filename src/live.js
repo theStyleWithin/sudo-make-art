@@ -104,11 +104,11 @@ function mixer() {
       name.ondblclick = () => renameInline(name, a.name, v => { a.name = v; save(); mixer(); });
       vol.oninput = () => { a.vol = +vol.value; db.textContent = '· ' + dB(a.vol); const i = inputs.get(a.id); if (i && !a.mute) i.gain.gain.value = a.vol; save(); };
       mute.onclick = () => { a.mute = !a.mute; const i = inputs.get(a.id); if (i) i.gain.gain.value = a.mute ? 0 : a.vol; save(); mixer(); };
-      more.onclick = ev => { const b = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(b.left, b.bottom + 2, [{ label: 'Rename', fn: () => renameInline(name, a.name, v => { a.name = v; save(); mixer(); }) }, { label: 'Audio settings…', fn: () => settingsDialog('Audio') }, 'sep', { label: 'Remove', danger: true, fn: () => { closeInput(a.id); st.audio = st.audio.filter(x => x !== a); save(); mixer(); } }]); };
+      more.onclick = ev => { const b = ev.currentTarget.getBoundingClientRect(); showMenu(b.left, b.bottom + 2, [{ label: 'Rename', fn: () => renameInline(name, a.name, v => { a.name = v; save(); mixer(); }) }, { label: 'Audio settings…', fn: () => settingsDialog('Audio') }, 'sep', { label: 'Remove', danger: true, fn: () => { closeInput(a.id); st.audio = st.audio.filter(x => x !== a); save(); mixer(); } }]); };
     } else {
       vol.oninput = () => { st.music.vol = +vol.value; db.textContent = '· ' + dB(st.music.vol); if (music.gain && !music.mute) music.gain.gain.value = st.music.vol; save(); };
       mute.onclick = () => { music.mute = !music.mute; if (music.gain) music.gain.gain.value = music.mute ? 0 : st.music.vol; mixer(); };
-      more.onclick = ev => { const b = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(b.left, b.bottom + 2, [{ label: 'Show the Music Playlist', fn: () => { if (!visible('music')) toggleDock('music'); } }]); };
+      more.onclick = ev => { const b = ev.currentTarget.getBoundingClientRect(); showMenu(b.left, b.bottom + 2, [{ label: 'Show the Music Playlist', fn: () => { if (!visible('music')) toggleDock('music'); } }]); };
     }
     const l1 = el('div', { className: 'hc-l1' }), l3 = el('div', { className: 'hc-l3' }); l1.append(name, db); l3.append(vol, mute, more); row.append(l1, meter, l3); if (a && a.err) row.append(el('small', { className: 'hc-bad', textContent: a.err })); box.append(row);
   });
@@ -224,7 +224,7 @@ function up() { if (drag) { drag = null; save(); } }
   host.addEventListener('pointermove', ev => move(ev, c)); host.addEventListener('pointerup', up);
   host.addEventListener('dblclick', ev => { if ((host === stageEl) === !!st.studio) return; const it = colo().sel && item(colo().sel); if (it && !pen.on) propsDialog(it); });
   host.addEventListener('contextmenu', ev => { ev.preventDefault(); if (pen.on) { pen.strokes = []; return; } if ((host === stageEl) === !!st.studio) return; const [px, py] = pt(ev, c), hit = [...scene().items].reverse().find(i => i.visible !== false && px >= i.x && px <= i.x + i.w && py >= i.y && py <= i.y + i.h);
-    if (hit) { colo().sel = hit.id; list(); } window.SMA_CTX && SMA_CTX.show(ev.clientX, ev.clientY, hit ? itemMenu(hit) : [{ label: 'Add a source…', fn: addDialog }]); });
+    if (hit) { colo().sel = hit.id; list(); } window.SMA_CTX && showMenu(ev.clientX, ev.clientY, hit ? itemMenu(hit) : [{ label: 'Add a source…', fn: addDialog }]); });
 });
 
 // ---------- channel bar ----------
@@ -237,13 +237,13 @@ function chbar() {
     const av = el('span', { className: 'hc-av', textContent: (c.name.trim()[0] || '?').toUpperCase() }); const nm = el('span', { className: 'hc-chn', textContent: c.name, title: kindName[c.type] + ' · ' + (c.enabled ? 'goes live with Go Live (click to switch off)' : 'switched off (click to switch on)') });
     chip.append(av, nm); if (d && d.state !== 'stopped') chip.append(el('span', { className: 'hc-pill ' + d.state, textContent: ({ live: 'Online', starting: 'Connecting', retrying: 'Retrying', failed: 'Failed' })[d.state] || '' }));
     chip.onclick = async () => { c.enabled = !c.enabled; await persistChannels(); if (status.live) { try { if (c.enabled) await api.destStart(c.id); else await api.destStop(c.id); } catch (e) { notify(clean(e)); } } chbar(); };
-    const mo = el('button', { textContent: '⋮', className: 'hc-ib', title: 'Edit or remove this channel' }); mo.onclick = ev => { ev.stopPropagation(); const r = mo.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom, [{ label: 'Edit', fn: () => channelDialog(c) }, { label: 'Remove', danger: true, fn: async () => { if (!confirm(`Remove the channel "${c.name}" and its stream key?`)) return; if (status.live) await api.destStop(c.id).catch(() => {}); channels = channels.filter(x => x !== c); await persistChannels(); chbar(); } }]); };
+    const mo = el('button', { textContent: '⋮', className: 'hc-ib', title: 'Edit or remove this channel' }); mo.onclick = ev => { ev.stopPropagation(); const r = mo.getBoundingClientRect(); showMenu(r.left, r.bottom, [{ label: 'Edit', fn: () => channelDialog(c) }, { label: 'Remove', danger: true, fn: async () => { if (!confirm(`Remove the channel "${c.name}" and its stream key?`)) return; if (status.live) await api.destStop(c.id).catch(() => {}); channels = channels.filter(x => x !== c); await persistChannels(); chbar(); } }]); };
     chip.append(mo); box.append(chip);
   });
   const add = el('button', { className: 'hc-addch', textContent: channels.length ? '+ Channel' : 'Custom RTMP', title: 'Add a channel: any RTMP, SRT or RIST server you type in' }); add.onclick = () => channelDialog(); box.append(add);
 }
 function persistChannels() { return api.saveChannels(channels).then(c => { channels = c; }).catch(() => {}); }
-$('#hc-chmenu').onclick = ev => { const r = ev.target.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [{ label: 'Add channels', fn: () => channelDialog() }, { label: 'Reset live info', fn: () => { if (!status.live) status = { live: false }; chbar(); } }]); };
+$('#hc-chmenu').onclick = ev => { const r = ev.target.getBoundingClientRect(); showMenu(r.left, r.bottom + 2, [{ label: 'Add channels', fn: () => channelDialog() }, { label: 'Reset live info', fn: () => { if (!status.live) status = { live: false }; chbar(); } }]); };
 $('#hc-chtoggle').onclick = () => { st.chbar = !st.chbar; save(); chbar(); };
 
 // ---------- dialogs (HopCast style: dark, title strip, buttons at the bottom) ----------
@@ -370,7 +370,7 @@ function scenesList() {
     if ((status.live || st.studio) && progScene() === s) row.append(el('span', { className: 'hc-badge', textContent: 'LIVE' }));
     row.onclick = () => { if (colo().cur === i) { if (st.studio && progId !== s.id) switchProgram(s.id); return; } colo().cur = i; colo().sel = null; if (!st.studio) switchProgram(s.id); save(); render(); };
     nm.ondblclick = ev => { ev.stopPropagation(); if (st.studio) { switchProgram(s.id); save(); scenesList(); return; } renameInline(nm, s.name, v => { s.name = v; save(); scenesList(); }); };
-    row.oncontextmenu = ev => { ev.preventDefault(); colo().cur = i; scenesList(); SMA_CTX.show(ev.clientX, ev.clientY, sceneMenu()); }; row.append(nm); box.append(row);
+    row.oncontextmenu = ev => { ev.preventDefault(); colo().cur = i; scenesList(); showMenu(ev.clientX, ev.clientY, sceneMenu()); }; row.append(nm); box.append(row);
   });
 }
 function sceneMenu() {
@@ -398,7 +398,7 @@ function list() {
     const ic = el('span', { className: 'hc-sic', innerHTML: ICON[KINDICON[it.kind]] || '' }); const nm = el('span', { className: 'hc-nm', textContent: it.name }); nm.ondblclick = ev => { ev.stopPropagation(); renameInline(nm, it.name, v => { it.name = v; save(); list(); }); };
     const eye = el('button', { className: 'hc-ib', textContent: it.visible === false ? '◌' : '●', title: it.visible === false ? 'Show' : 'Hide' }); eye.onclick = ev => { ev.stopPropagation(); it.visible = it.visible === false; save(); list(); };
     row.append(ic, nm, ...(it.lock ? [el('span', { className: 'hc-lock', textContent: '🔒' })] : []), eye); row.onclick = () => { colo().sel = it.id; list(); };
-    row.oncontextmenu = ev => { ev.preventDefault(); colo().sel = it.id; list(); SMA_CTX.show(ev.clientX, ev.clientY, itemMenu(it)); }; box.append(row);
+    row.oncontextmenu = ev => { ev.preventDefault(); colo().sel = it.id; list(); showMenu(ev.clientX, ev.clientY, itemMenu(it)); }; box.append(row);
   });
 }
 function removeItem(id) { dropRuntime(id); scene().items = scene().items.filter(i => i.id !== id); if (colo().sel === id) colo().sel = null; save(); list(); }
@@ -409,30 +409,30 @@ function layout() {
   $('#hc-pvbox').classList.toggle('on', !!st.studio); $('#hc-pvbox .hc-lbl').hidden = $('#hc-pgbox .hc-lbl').hidden = !st.studio; $('#hc-preview').classList.toggle('studio', !!st.studio);
 }
 $('#hc-addscene').onclick = () => { const c = colo(); c.scenes.push({ id: uid(), name: 'Scene ' + (c.scenes.length + 1), items: [] }); c.cur = c.scenes.length - 1; c.sel = null; if (!st.studio) switchProgram(scene().id); save(); render(); };
-$('#hc-scmore').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [...sceneMenu(), 'sep', ...dockMenu('scenes')]); };
-$('#hc-trans').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [{ label: (st.trans.type === 'cut' ? '✓ ' : '') + 'Cut', fn: () => { st.trans.type = 'cut'; save(); } }, { label: (st.trans.type === 'fade' ? '✓ ' : '') + 'Fade', fn: () => { st.trans.type = 'fade'; save(); } }, 'sep', ...[200, 300, 500, 1000].map(ms => ({ label: (st.trans.ms === ms ? '✓ ' : '') + ms + ' ms', fn: () => { st.trans.ms = ms; save(); } }))]); };
-$('#hc-coll').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [...st.cols.map((c, i) => ({ label: (i === st.col ? '✓ ' : '') + c.name, fn: () => { st.col = i; progId = null; save(); render(); } })), 'sep', { label: 'New collection…', fn: newCollection }]); };
+$('#hc-scmore').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); showMenu(r.left, r.bottom + 2, [...sceneMenu(), 'sep', ...dockMenu('scenes')]); };
+$('#hc-trans').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); showMenu(r.left, r.bottom + 2, [{ label: (st.trans.type === 'cut' ? '✓ ' : '') + 'Cut', fn: () => { st.trans.type = 'cut'; save(); } }, { label: (st.trans.type === 'fade' ? '✓ ' : '') + 'Fade', fn: () => { st.trans.type = 'fade'; save(); } }, 'sep', ...[200, 300, 500, 1000].map(ms => ({ label: (st.trans.ms === ms ? '✓ ' : '') + ms + ' ms', fn: () => { st.trans.ms = ms; save(); } }))]); };
+$('#hc-coll').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); showMenu(r.left, r.bottom + 2, [...st.cols.map((c, i) => ({ label: (i === st.col ? '✓ ' : '') + c.name, fn: () => { st.col = i; progId = null; save(); render(); } })), 'sep', { label: 'New collection…', fn: newCollection }]); };
 function newCollection() { const c = { id: uid(), name: 'Collection ' + (st.cols.length + 1), scenes: [{ id: uid(), name: 'Scene 1', items: [] }], cur: 0, sel: null }; st.cols.push(c); st.col = st.cols.length - 1; progId = null; save(); render(); }
 $('#hc-addsrc').onclick = addDialog;
-$('#hc-srcmore').onclick = ev => { const it = colo().sel && item(colo().sel), r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [...(it ? itemMenu(it) : [{ label: 'Add a source…', fn: addDialog }]), 'sep', ...dockMenu('sources')]); };
+$('#hc-srcmore').onclick = ev => { const it = colo().sel && item(colo().sel), r = ev.currentTarget.getBoundingClientRect(); showMenu(r.left, r.bottom + 2, [...(it ? itemMenu(it) : [{ label: 'Add a source…', fn: addDialog }]), 'sep', ...dockMenu('sources')]); };
 $('#hc-props').onclick = () => { const it = colo().sel && item(colo().sel); if (it) propsDialog(it); };
 $('#hc-filters').onclick = () => { const it = colo().sel && item(colo().sel); if (it) filtersDialog(it); };
 $('#hc-muteall').onclick = () => { allMuted = !allMuted; st.audio.forEach(a => { a.mute = allMuted; const i = inputs.get(a.id); if (i) i.gain.gain.value = allMuted ? 0 : a.vol; }); $('#hc-muteall').innerHTML = allMuted ? ICON.speakerOff : ICON.speaker; save(); mixer(); };
 $('#hc-mixset').onclick = () => settingsDialog('Audio');
-$('#hc-mixmore').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [{ label: 'Add an audio input…', fn: addDialog }, { label: 'Remove the last audio input', disabled: st.audio.length < 1, fn: () => { const a = st.audio.pop(); if (a) closeInput(a.id); save(); mixer(); } }, 'sep', ...dockMenu('mixer')]); };
+$('#hc-mixmore').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); showMenu(r.left, r.bottom + 2, [{ label: 'Add an audio input…', fn: addDialog }, { label: 'Remove the last audio input', disabled: st.audio.length < 1, fn: () => { const a = st.audio.pop(); if (a) closeInput(a.id); save(); mixer(); } }, 'sep', ...dockMenu('mixer')]); };
 
 // ---------- docks: panels that can sit above, below, left or right of the preview ----------
 // Each panel (a "dock") has a title you can drag to another side, a menu with "Move to…", and a close button. The Docks menu and
 // the icons on the right bring them back. The sizes of the four sides are dragged on the thin line between a side and the picture.
 const ZONES = ['top', 'left', 'right', 'bottom'];
 const DOCKS = { scenes: { title: 'Scenes', home: 'top' }, music: { title: 'Music Playlist', home: 'left' }, mixer: { title: 'Audio Mixer', home: 'right' }, sources: { title: 'Sources', home: 'bottom' }, notes: { title: 'Notifications', home: 'right' } };
-const ZSIZE = { top: 150, left: 270, right: 280, bottom: 190 };
-const defaultLay = () => ({ z: { top: ['scenes'], left: [], right: ['mixer'], bottom: ['sources'] }, home: Object.fromEntries(Object.entries(DOCKS).map(([k, d]) => [k, d.home])), size: { ...ZSIZE } });
+const ZSIZE = { top: 150, left: 270, right: 280, bottom: 212 };
+const defaultLay = () => ({ lock: false, full: false, z: { top: [], left: [], right: [], bottom: ['scenes', 'sources', 'mixer'] }, home: Object.fromEntries(Object.entries(DOCKS).map(([k, d]) => [k, d.home])), size: { ...ZSIZE } });
 function normLay() { // keeps whatever was saved if it makes sense, otherwise the default (also moves over the old on/off list of the three first docks)
   let L = st.lay; if (!L || typeof L !== 'object') { L = defaultLay(); if (st.docks) for (const k of ['scenes', 'sources', 'mixer']) if (st.docks[k] === false) for (const z of ZONES) L.z[z] = L.z[z].filter(x => x !== k); }
   const seen = new Set(); L.z = L.z || {}; for (const z of ZONES) L.z[z] = (Array.isArray(L.z[z]) ? L.z[z] : []).filter(id => DOCKS[id] && !seen.has(id) && seen.add(id));
   L.home = Object.assign(defaultLay().home, L.home); for (const id of Object.keys(L.home)) if (!ZONES.includes(L.home[id])) L.home[id] = DOCKS[id] ? DOCKS[id].home : 'bottom';
-  L.size = Object.assign({ ...ZSIZE }, L.size); for (const z of ZONES) L.size[z] = Math.max(90, Math.min(900, +L.size[z] || ZSIZE[z])); st.lay = L; return L;
+  L.lock = !!L.lock; L.full = !!L.full; L.size = Object.assign({ ...ZSIZE }, L.size); for (const z of ZONES) L.size[z] = Math.max(90, Math.min(900, +L.size[z] || ZSIZE[z])); st.lay = L; return L;
 }
 normLay();
 const visible = id => { const L = st.lay || normLay(); return ZONES.some(z => (L.z[z] || []).includes(id)); };
@@ -442,22 +442,22 @@ function buildDock(id, title, bodyHTML) { const d = el('section', { className: '
 function chrome(id) { // the drag handle and the close button, on every dock
   const d = dockEl(id), h = d.querySelector('header'); if (h.dataset.chrome) return; h.dataset.chrome = '1'; const b = h.querySelector('b'); b.classList.add('hc-dt'); b.title = 'Drag to move this panel to another side';
   if (id === 'music' || id === 'notes') { const x = el('button', { className: 'hc-dx', title: 'Close this panel (bring it back from the Docks menu)', innerHTML: ICON.close }); x.setAttribute('aria-label', 'Close this panel'); x.onclick = () => closeDock(id); h.append(x); }
-  b.addEventListener('pointerdown', ev => dockDrag(ev, id)); h.addEventListener('contextmenu', ev => { ev.preventDefault(); SMA_CTX.show(ev.clientX, ev.clientY, dockMenu(id)); });
+  b.addEventListener('pointerdown', ev => dockDrag(ev, id)); h.addEventListener('contextmenu', ev => { ev.preventDefault(); showMenu(ev.clientX, ev.clientY, dockMenu(id)); });
 }
 function dockMenu(id) { const z = ZONES.find(zz => st.lay.z[zz].includes(id)); return [...ZONES.map(zz => ({ label: (z === zz ? '✓ ' : '') + 'Move to ' + zz, fn: () => moveDock(id, zz) })), 'sep', { label: 'Close this panel', fn: () => closeDock(id) }, { label: 'Reset the layout', fn: resetLayout }]; }
 function moveDock(id, zone, idx) { for (const z of ZONES) st.lay.z[z] = st.lay.z[z].filter(x => x !== id); const a = st.lay.z[zone]; a.splice(idx === undefined ? a.length : Math.max(0, Math.min(a.length, idx)), 0, id); st.lay.home[id] = zone; save(); layoutDocks(); }
 function closeDock(id) { for (const z of ZONES) st.lay.z[z] = st.lay.z[z].filter(x => x !== id); save(); layoutDocks(); sidebar(); }
 function toggleDock(id) { if (visible(id)) closeDock(id); else { if (id === 'notes') { unread = 0; } moveDock(id, st.lay.home[id] || DOCKS[id].home); renderNotes(); sidebar(); } }
-function resetLayout() { st.lay = defaultLay(); save(); layoutDocks(); sidebar(); notify('Put the panels back where they started.'); }
+function resetLayout() { st.lay = defaultLay(); save(); layoutDocks(); sidebar(); notify('Put the docks back where they started.'); }
 function layoutDocks() {
-  normLay(); const L = st.lay;
+  normLay(); const L = st.lay; $('#hc-main').classList.toggle('full', !!L.full); $('#hc-main').classList.toggle('locked', !!L.lock);
   for (const z of ZONES) { const ze = zoneEl(z), ids = L.z[z]; ze.hidden = !ids.length; ze.style.setProperty('--sz', L.size[z] + 'px'); ids.forEach(id => ze.append(dockEl(id))); ze.append(ze.querySelector('.hc-split') || splitter(z, ze)); }
   for (const id of Object.keys(DOCKS)) { dockEl(id).hidden = false; if (!visible(id)) $('#hc-bin').append(dockEl(id)); }
 }
-function splitter(z, ze) { const s = el('div', { className: 'hc-split', title: 'Drag to resize' }); s.addEventListener('pointerdown', ev => { ev.preventDefault(); s.setPointerCapture(ev.pointerId); s.classList.add('on'); const mv = e => { const r = ze.getBoundingClientRect(), m = $('#hc-main').getBoundingClientRect(); const v = z === 'top' ? e.clientY - r.top : z === 'bottom' ? r.bottom - e.clientY : z === 'left' ? e.clientX - r.left : r.right - e.clientX; const max = (z === 'top' || z === 'bottom' ? m.height : m.width) * 0.6; st.lay.size[z] = Math.round(Math.max(90, Math.min(max, v))); ze.style.setProperty('--sz', st.lay.size[z] + 'px'); },
+function splitter(z, ze) { const s = el('div', { className: 'hc-split', title: 'Drag to resize' }); s.addEventListener('pointerdown', ev => { if (st.lay.lock) return; ev.preventDefault(); s.setPointerCapture(ev.pointerId); s.classList.add('on'); const mv = e => { const r = ze.getBoundingClientRect(), m = $('#hc-main').getBoundingClientRect(); const v = z === 'top' ? e.clientY - r.top : z === 'bottom' ? r.bottom - e.clientY : z === 'left' ? e.clientX - r.left : r.right - e.clientX; const max = (z === 'top' || z === 'bottom' ? m.height : m.width) * 0.6; st.lay.size[z] = Math.round(Math.max(90, Math.min(max, v))); ze.style.setProperty('--sz', st.lay.size[z] + 'px'); },
     up = () => { s.classList.remove('on'); s.removeEventListener('pointermove', mv); s.removeEventListener('pointerup', up); s.removeEventListener('pointercancel', up); save(); }; s.addEventListener('pointermove', mv); s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up); }); return s; }
 function dockDrag(ev, id) { // drag a panel by its title onto one of the four sides
-  if (ev.button !== 0) return; ev.preventDefault(); const sx = ev.clientX, sy = ev.clientY, main = $('#hc-main'); let on = false, ghost = null, hit = null;
+  if (ev.button !== 0 || st.lay.lock) return; ev.preventDefault(); const sx = ev.clientX, sy = ev.clientY, main = $('#hc-main'); let on = false, ghost = null, hit = null;
   const mv = e => { if (!on) { if (Math.hypot(e.clientX - sx, e.clientY - sy) < 6) return; on = true; ghost = el('div', { className: 'hc-ghost', textContent: DOCKS[id].title }); document.body.append(ghost); main.classList.add('dragging'); document.body.classList.add('hc-dragging'); }
     ghost.style.left = e.clientX + 14 + 'px'; ghost.style.top = e.clientY + 10 + 'px'; const t = document.elementFromPoint(e.clientX, e.clientY), h = t && t.closest && t.closest('.hc-drop'); if (h !== hit) { if (hit) hit.classList.remove('on'); hit = h; if (hit) hit.classList.add('on'); } },
   up = e => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); if (!on) return; ghost.remove(); main.classList.remove('dragging'); document.body.classList.remove('hc-dragging'); if (hit) hit.classList.remove('on');
@@ -483,23 +483,24 @@ $('#hc-mu-play').onclick = musicToggle; $('#hc-mu-prev').onclick = () => playMus
 $('#hc-mu-shuf').onclick = () => { st.music.shuffle = !st.music.shuffle; save(); renderMusic(); }; $('#hc-mu-loop').onclick = () => { st.music.loop = { all: 'one', one: 'off', off: 'all' }[st.music.loop] || 'all'; save(); renderMusic(); };
 $('#hc-museek').oninput = () => { const e = music.el; if (e && e.duration > 0 && Number.isFinite(e.duration)) e.currentTime = $('#hc-museek').value / 1000 * e.duration; };
 $('#hc-muadd').onclick = musicDialog;
-$('#hc-music .hc-dm').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [{ label: 'Add music…', fn: musicDialog }, { label: 'Empty the playlist', danger: true, disabled: !st.music.files.length, fn: () => { stopMusic(); st.music.files = []; st.music.i = 0; save(); renderMusic(); } }, 'sep', ...dockMenu('music')]); };
+$('#hc-music .hc-dm').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); showMenu(r.left, r.bottom + 2, [{ label: 'Add music…', fn: musicDialog }, { label: 'Empty the playlist', danger: true, disabled: !st.music.files.length, fn: () => { stopMusic(); st.music.files = []; st.music.i = 0; save(); renderMusic(); } }, 'sep', ...dockMenu('music')]); };
 function renderNotes() { const box = $('#hc-nlist'); if (!box) return; box.textContent = ''; if (!notices.length) box.append(el('p', { className: 'hc-empty', textContent: 'Nothing new.' })); notices.forEach(n => { const r = el('div', { className: 'hc-note2' }); r.append(el('small', { textContent: new Date(n.at).toLocaleTimeString() }), el('span', { textContent: n.t })); box.append(r); }); }
-$('#hc-notes .hc-dm').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [{ label: 'Clear', disabled: !notices.length, fn: () => { notices.length = 0; renderNotes(); } }, 'sep', ...dockMenu('notes')]); };
+$('#hc-notes .hc-dm').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); showMenu(r.left, r.bottom + 2, [{ label: 'Clear', disabled: !notices.length, fn: () => { notices.length = 0; renderNotes(); } }, 'sep', ...dockMenu('notes')]); };
 for (const id of Object.keys(DOCKS)) chrome(id); renderMusic(); renderNotes();
 
 // ---------- menu bar ----------
+const showMenu = (x, y, items) => SMA_CTX.show(x, y, items.map(i => (i !== 'sep' && typeof i.label === 'string' && i.label.startsWith('✓ ')) ? { ...i, label: i.label.slice(2), checked: true } : i), 'hc');
 const MENUS = ['Settings', 'Scene Collection', 'Edit Source', 'View', 'Docks', 'Profile', 'Tools', 'Help'];
 function menus(name) {
   const it = colo().sel && item(colo().sel), c = colo();
-  if (name === 'Settings') return [{ label: 'Open settings…', fn: () => settingsDialog('General') }];
+  if (name === 'Settings') return [{ label: 'Settings', fn: () => settingsDialog('General') }, 'sep', { label: 'Back up settings now', fn: backupNow }, { label: 'Restore a backup…', fn: restoreDialog }];
   if (name === 'Scene Collection') return [...st.cols.map((x, i) => ({ label: (i === st.col ? '✓ ' : '') + x.name, fn: () => { st.col = i; progId = null; save(); render(); } })), 'sep', { label: 'New…', fn: newCollection },
     { label: 'Rename…', fn: () => { const n = $('#hc-coll'), inp = el('input', { value: c.name, className: 'hc-rn' }); n.replaceWith(inp); inp.focus(); inp.select(); let done = false; const fin = ok => { if (done) return; done = true; if (ok && inp.value.trim()) c.name = inp.value.trim(); save(); inp.replaceWith(n); scenesList(); }; inp.onkeydown = e => { if (e.key === 'Enter') fin(true); else if (e.key === 'Escape') fin(false); e.stopPropagation(); }; inp.onblur = () => fin(true); } },
     { label: 'Duplicate', fn: () => { const d = JSON.parse(JSON.stringify(c)); d.id = uid(); d.name = c.name + ' copy'; d.scenes.forEach(s => { s.id = uid(); s.items.forEach(i => { i.id = uid(); }); }); st.cols.push(d); st.col = st.cols.length - 1; progId = null; save(); render(); } },
     { label: 'Remove', danger: true, disabled: st.cols.length < 2, fn: () => { if (!confirm(`Remove the collection "${c.name}"?`)) return; c.scenes.forEach(s => s.items.forEach(i => dropRuntime(i.id))); st.cols.splice(st.col, 1); st.col = 0; progId = null; save(); render(); } }];
   if (name === 'Edit Source') return it ? itemMenu(it) : [{ label: 'No source selected', disabled: true, fn: () => {} }, { label: 'Add a source…', fn: addDialog }];
-  if (name === 'View') return [{ label: (st.chbar ? '✓ ' : '') + 'Channel bar', fn: () => { st.chbar = !st.chbar; save(); chbar(); } }, { label: (st.studio ? '✓ ' : '') + 'Studio mode', fn: toggleStudio }];
-  if (name === 'Docks') return [...Object.keys(DOCKS).map(k => ({ label: (visible(k) ? '✓ ' : '') + DOCKS[k].title, fn: () => toggleDock(k) })), 'sep', { label: 'Reset the layout', fn: resetLayout }];
+  if (name === 'View') return [{ label: 'Reset UI', fn: () => { resetLayout(); } }, { label: 'Fullscreen Interface', fn: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } }, 'sep', { label: (st.chbar ? '✓ ' : '') + 'Channel Bar', fn: () => { st.chbar = !st.chbar; save(); chbar(); } }, 'sep', { label: st.studio ? 'Studio Mode Off' : 'Studio Mode On', fn: toggleStudio }];
+  if (name === 'Docks') return [{ label: (st.lay.lock ? '✓ ' : '') + 'Lock Docks', fn: () => { st.lay.lock = !st.lay.lock; save(); layoutDocks(); } }, { label: (st.lay.full ? '✓ ' : '') + 'Full-Height Docks', fn: () => { st.lay.full = !st.lay.full; save(); layoutDocks(); } }, { label: 'Reset Docks', fn: resetLayout }, 'sep', ...['scenes', 'sources', 'mixer', 'music'].map(k => ({ label: (visible(k) ? '✓ ' : '') + DOCKS[k].title, fn: () => toggleDock(k) }))];
   if (name === 'Profile') return [...Object.keys(st.profiles).map(n => ({ label: 'Load: ' + n, fn: () => { Object.assign(st.set, st.profiles[n]); sizeCanvas(true); loop(); save(); render(); notify('Loaded the profile "' + n + '".'); } })), ...(Object.keys(st.profiles).length ? ['sep'] : []),
     { label: 'Save the current output settings as…', fn: profileSave }, ...Object.keys(st.profiles).map(n => ({ label: 'Delete: ' + n, danger: true, fn: () => { delete st.profiles[n]; save(); } }))];
   if (name === 'Tools') return [{ label: 'Import from HopCast…', fn: () => window.SMA_profile && SMA_profile.importHopcast() }, { label: 'Import a Sudo Make Art profile…', fn: () => window.SMA_profile && SMA_profile.importProfile() }, { label: 'Export my Sudo Make Art profile…', fn: () => window.SMA_profile && SMA_profile.exportProfile() }, 'sep', { label: 'Screenshot of my screen', fn: () => window.sma.tray.desktopShot() }, { label: 'Screenshot of one picture (pinpoint)', fn: pinpointShot }, { label: 'Screenshot of the stream preview', fn: streamShot }, 'sep', { label: 'Back up settings now', fn: backupNow }, { label: 'Restore settings from a backup…', fn: restoreDialog }, 'sep', { label: 'Stream key storage…', fn: keyInfo }];
@@ -507,7 +508,7 @@ function menus(name) {
   return [];
 }
 function profileSave() { dlg({ title: 'Save profile', buttons: [{ label: 'Save', primary: true, fn: d => { const n = d.content.querySelector('input').value.trim().slice(0, 40); if (!n) return false; st.profiles[n] = { ...st.set }; save(); notify('Saved the profile "' + n + '".'); } }, { label: 'Cancel' }], body: box => box.append(field('Profile name', el('input', { value: 'My profile' }))) }); }
-function menubar() { const bar = $('#hc-menubar'); bar.textContent = ''; MENUS.forEach(n => { const b = el('button', { role: 'menuitem' }); b.innerHTML = `<u>${n[0]}</u>${n.slice(1)}`; b.onclick = () => { const r = b.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom, menus(n)); }; bar.append(b); }); }
+function menubar() { const bar = $('#hc-menubar'); bar.textContent = ''; MENUS.forEach(n => { const b = el('button', { role: 'menuitem' }); b.innerHTML = `<u>${n[0]}</u>${n.slice(1)}`; b.onclick = () => { const r = b.getBoundingClientRect(); showMenu(r.left, r.bottom, menus(n)); }; bar.append(b); }); }
 const para = (box, list) => list.forEach(t => box.append(el('p', { className: 'hc-hint big', textContent: t })));
 function keyInfo() { dlg({ title: 'Stream key storage', buttons: [{ label: 'OK', primary: true }], body: box => para(box, ['Your stream keys are kept inside this app\'s own storage on this computer, encrypted with AES-256-GCM. The key that unlocks them is a separate file that only your user account can read. They are never sent anywhere except to the server you typed in, and they are masked in everything the app shows. Anyone who can read your whole home folder as you can read both files.']) }); }
 function helpDialog() { dlg({ title: 'How Sudo Make Live works', buttons: [{ label: 'OK', primary: true }], body: box => para(box, ['Build a scene from sources: screens, cameras, pictures, videos, text and colors. Scenes sit in the Scenes box; Scene Collections keep whole sets apart.', 'Add one or more channels in the bar at the top (any RTMP, SRT or RIST server and your own key). Click a channel to switch it on or off.', 'Go Live encodes the picture once and sends it to every channel that is on, and to a recording if you want one. A channel that fails does not stop the others, and it reconnects by itself.', 'Rec records to a file without streaming. Studio mode lets you set up the next scene before it goes out.', 'There are no accounts, no viewer counts and no suggestions of where to stream. Everything stays on this computer except what you send to your own servers.']) }); }
@@ -530,7 +531,7 @@ function settingsDialog(startTab) {
   const d = dlg({ wide: true, cls: 'hc-setbox', strip: 'Settings',
     cancel: () => { if (setSnap() !== base) setRestore(base); if (tr && trBase) tr.set(trBase).catch(() => {}); },
     buttons: [{ label: 'Reset', left: true, fn: () => { if (!confirm('Put every setting in this window back to its default?')) return false; setRestore(JSON.stringify({ ...SETDEF(), dev: [] })); if (tr) tr.reset().catch(() => {}); mark(); draw(); return false; } },
-      { label: 'OK', primary: true, fn: () => { save(); } }, { label: 'Apply', disabled: true, fn: () => { base = setSnap(); if (tr) tr.prefs().then(p => { trBase = { ...p }; }).catch(() => {}); save(); dirty = false; d.buttons.Apply.disabled = true; return false; } }, { label: 'Cancel', cancel: true }],
+      { label: 'OK', primary: true, fn: () => { save(); } }, { label: 'Cancel', cancel: true }, { label: 'Apply', disabled: true, fn: () => { base = setSnap(); if (tr) tr.prefs().then(p => { trBase = { ...p }; }).catch(() => {}); save(); dirty = false; d.buttons.Apply.disabled = true; return false; } }],
     body: box => {
       box.classList.add('hc-set'); const nav = el('div', { className: 'hc-snav' }), page = el('div', { className: 'hc-spage' }); box.append(nav, page); page.addEventListener('input', mark); page.addEventListener('change', mark);
       const sel = (k, opts) => selectBox(opts, S[k], v => { S[k] = isNaN(+v) ? v : +v; if (k === 'res') sizeCanvas(true); if (k === 'fps') loop(); save(); bottom(); });
@@ -597,7 +598,7 @@ function sidebar() {
   btn('music', 'Music Playlist: show or hide the panel (plays files from Sources into the mix)', visible('music'), () => toggleDock('music'));
   btn('pen', 'Draw on the picture with all the Design tools (pens, shapes, text, styles, tables...). It shows on the stream as you draw', false, drawOnStream);
   if (window.sma.pinpoint) btn('camera', 'Sudo Take Screenshot: freeze the screen and point at a picture', false, pinpointShot);
-  bar.append(el('span', { className: 'hc-sp' })); btn('bell', 'Notifications: show or hide the panel', visible('notes'), () => toggleDock('notes'), unread); btn('gear', 'Settings', false, () => settingsDialog('General')); bar.append(el('span', { className: 'hc-grow' }));
+  bar.append(el('span', { className: 'hc-sp' })); btn('gear', 'Settings', false, () => settingsDialog('General')); bar.append(el('span', { className: 'hc-grow' })); btn('bell', 'Notifications: show or hide the panel', visible('notes'), () => toggleDock('notes'), unread);
 }
 function musicDialog() { // choose which sound files from Sources are in the playlist
   dlg({ title: 'Add music', buttons: [{ label: 'Done', primary: true }], wide: true, body: box => { const lib = window.SMA.getSources().filter(s => s.kind === 'audio'), g = el('div', { className: 'hc-col' });
@@ -628,7 +629,7 @@ async function vcamToggle(want) {
 function bottom() { $('#hc-res').innerHTML = `<b>${st.set.res}</b> · <b>${st.set.fps}fps</b>`; }
 $('#hc-resgear').onclick = () => settingsDialog('Video');
 let cpu = 0; setInterval(async () => { if (!document.body.classList.contains('live-mode') && !status.live) return; try { cpu = await api.cpu(); $('#hc-cpu').innerHTML = `CPU ${cpu.toFixed(1)}% <i>${ICON.chev}</i>`; } catch (e) {} }, 2000);
-$('#hc-cpu').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(), s = status.stats || {}; SMA_CTX.show(r.left, r.top - 130, [{ label: 'CPU: ' + cpu.toFixed(1) + '%', disabled: true, fn: () => {} }, { label: 'Frame rate: ' + (status.live ? Math.round(s.fps || 0) : st.set.fps) + ' fps', disabled: true, fn: () => {} }, { label: 'Bitrate: ' + (status.live && s.bitrate ? s.bitrate : '—'), disabled: true, fn: () => {} }, { label: 'Dropped frames: ' + (s.drop || 0), disabled: true, fn: () => {} }]); };
+$('#hc-cpu').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(), s = status.stats || {}; showMenu(r.left, r.top - 130, [{ label: 'CPU: ' + cpu.toFixed(1) + '%', disabled: true, fn: () => {} }, { label: 'Frame rate: ' + (status.live ? Math.round(s.fps || 0) : st.set.fps) + ' fps', disabled: true, fn: () => {} }, { label: 'Bitrate: ' + (status.live && s.bitrate ? s.bitrate : '—'), disabled: true, fn: () => {} }, { label: 'Dropped frames: ' + (s.drop || 0), disabled: true, fn: () => {} }]); };
 let recorder = null, q = Promise.resolve(), tick = null;
 function startRecorder() {
   const stream = canvas.captureStream(st.set.fps); ensureAudio(); mixDest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
@@ -656,7 +657,7 @@ async function recToggle(ev, menu) {
     const go = async fmt => { try { if (!status.live) await begin(); await api.recordStart(fmt); } catch (e) { notify(clean(e)); } };
     if (!menu) return go(st.set.recFormat); // the Rec button starts recording at once; the arrow next to it offers video or audio only
     const r = $('#hc-recmore').getBoundingClientRect();
-    SMA_CTX.show(r.left - 120, r.top - 90, [{ label: 'Record video (' + String(st.set.recFormat).toUpperCase() + ')', fn: () => go(st.set.recFormat) }, { label: 'Record audio only (MP3)', fn: () => go('mp3') }]);
+    showMenu(r.left - 120, r.top - 90, [{ label: 'Record video (' + String(st.set.recFormat).toUpperCase() + ')', fn: () => go(st.set.recFormat) }, { label: 'Record audio only (MP3)', fn: () => go('mp3') }]);
   } catch (e) { notify(clean(e)); }
 }
 async function end() { stopRecorder(); await new Promise(r => setTimeout(r, 450)); await q.catch(() => {}); await api.stop(); st.audio.forEach(a => closeInput(a.id)); mixer(); }

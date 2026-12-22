@@ -551,7 +551,7 @@ body.wr-focus #wr-bar,body.wr-focus #wr-tools,body.wr-focus #wr-outline,body.wr-
 #srclist{align-content:start;min-height:calc(100vh - 230px)}
 
 /* Sudo Make Live: HopCast's look (dark panels, yellow Go Live, channel bar on top, three docks, tool column on the right) */
-#liveview{display:none;flex:1;flex-direction:column;min-height:0;background:#1d1d1d;color:#fff;font-size:var(--hc-fs,13px);--hc-y:#f4ff2b;--hc-red:#c8415a;--hc-pan:#262626;--hc-dk:#1b1b1b;--hc-bt:#383838;--hc-mut:#8d8d8d}
+#liveview{display:none;flex:1;flex-direction:column;min-height:0;background:#1d1d1d;color:#fff;font-size:var(--hc-fs,13px);--hc-y:#effc35;--hc-red:#c54054;--hc-pan:#282828;--hc-dk:#1e1e1e;--hc-bt:#444444;--hc-mut:#8d8d8d}
 #liveview button{background:var(--hc-bt);border:0;border-radius:3px;color:#fff;padding:6px 12px;font:inherit;cursor:pointer}#liveview button:hover:not(:disabled){background:#454545}#liveview button:disabled{opacity:.4;cursor:default}
 #liveview input,#liveview select,#liveview textarea{background:var(--hc-dk);border:1px solid #333;border-radius:3px;color:#fff;font:inherit;padding:7px 9px}
 #liveview .sp{flex:1}
@@ -584,7 +584,7 @@ body.wr-focus #wr-bar,body.wr-focus #wr-tools,body.wr-focus #wr-outline,body.wr-
 .hc-ib{background:none!important;padding:0 5px!important;display:inline-flex;align-items:center}.hc-lock{font-size:11px}
 .hc-ch{display:flex;align-items:center;gap:8px;padding:3px 0}.hc-ch .hc-nm{max-width:90px;flex:none}.hc-meter{flex:1;height:8px;background:#111;border-radius:4px;overflow:hidden;min-width:40px}.hc-meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2ecc71,#f1c40f 70%,#e74c3c)}.hc-ch input[type=range]{width:90px;padding:0;accent-color:var(--hc-y)}
 .hc-rn{width:100%;padding:2px 4px!important}.hc-bad{color:#ff9a9a;font-size:11px}
-#hc-side{width:52px;flex:none;background:#222;border-left:1px solid #151515;display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:8px}#hc-side .hc-grow{flex:1}
+#hc-side{width:52px;flex:none;background:#282828;border-left:1px solid #1e1e1e;display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:8px}#hc-side .hc-grow{flex:1}
 .hc-tool{position:relative;width:38px;height:36px;display:grid;place-items:center;background:none!important;padding:0!important;color:#cfcfcf}.hc-tool:hover{background:#333!important}.hc-tool.on{color:var(--hc-y)}.hc-sp{width:24px;border-top:1px solid #3a3a3a;margin:4px 0}
 .hc-badge2{position:absolute;top:2px;right:2px;font-style:normal;font-size:9px;background:var(--hc-red);border-radius:8px;padding:0 4px}
 #hc-bottom{display:flex;align-items:center;gap:14px;height:50px;padding:0 24px;background:#222;border-top:1px solid #151515;flex:none}#hc-bottom button{background:none!important;display:flex;align-items:center;gap:4px;padding:4px 6px}
@@ -615,11 +615,11 @@ body.wr-focus #wr-bar,body.wr-focus #wr-tools,body.wr-focus #wr-outline,body.wr-
 .hc-dock header{background:none!important;border:0!important;padding:0!important;height:auto!important;min-height:0}
 #hc-chlist{scrollbar-width:none}#hc-chlist::-webkit-scrollbar{display:none}
 .hc-list{scrollbar-width:thin}
-#hcdlg button{background:#383838;border:0;border-radius:3px;color:#fff;padding:6px 12px;font:inherit;cursor:pointer}#hcdlg button:hover:not(:disabled){background:#454545}#hcdlg button:disabled{opacity:.4;cursor:default}
+#hcdlg button{background:#444444;border:0;border-radius:3px;color:#fff;padding:6px 12px;font:inherit;cursor:pointer}#hcdlg button:hover:not(:disabled){background:#454545}#hcdlg button:disabled{opacity:.4;cursor:default}
 #hcdlg input,#hcdlg select,#hcdlg textarea{background:#1b1b1b;border:1px solid #333;border-radius:3px;color:#fff;font:inherit;padding:7px 9px}
-#hcdlg .hc-btns .hc-pri{background:#f4ff2b;color:#000}#hcdlg .hc-btns .hc-pri:disabled{background:#444;color:#888;opacity:1}
-#hcdlg .hc-x{background:none}#hcdlg .hc-src{background:none;text-align:left}#hcdlg .hc-src.on,#hcdlg .hc-src:hover{background:#333}#hcdlg .hc-snav button{background:none;text-align:left}#hcdlg .hc-snav button.on{background:#f4ff2b;color:#000}
-#hcdlg .hc-tile{padding:4px}#hcdlg input[type=checkbox]{accent-color:#f4ff2b;width:16px;height:16px;padding:0}#hcdlg input[type=range]{padding:0;accent-color:#f4ff2b}#hcdlg input[type=color]{padding:0;height:30px;width:60px}
+#hcdlg .hc-btns .hc-pri{background:#effc35;color:#000}#hcdlg .hc-btns .hc-pri:disabled{background:#444;color:#888;opacity:1}
+#hcdlg .hc-x{background:none}#hcdlg .hc-src{background:none;text-align:left}#hcdlg .hc-src.on,#hcdlg .hc-src:hover{background:#333}#hcdlg .hc-snav button{background:none;text-align:left}#hcdlg .hc-snav button.on{background:#effc35;color:#000}
+#hcdlg .hc-tile{padding:4px}#hcdlg input[type=checkbox]{accent-color:#effc35;width:16px;height:16px;padding:0}#hcdlg input[type=range]{padding:0;accent-color:#effc35}#hcdlg input[type=color]{padding:0;height:30px;width:60px}
 #hcdlg .hc-hint{margin:8px 0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#161616;color:#fff;border:1px solid #444;border-radius:8px;padding:10px 16px;z-index:95;max-width:80vw;box-shadow:0 8px 28px #000b}
 #sigdlg .sig-lab{display:block;font-size:12px;opacity:.8;margin-bottom:4px}#sigdlg #sig-name{font-size:20px;padding:10px 12px}#sigdlg #sig-fontrow{margin:8px 0;font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -953,14 +953,14 @@ body.hc-dragging{user-select:none;cursor:grabbing}
 .hc-dock header b{white-space:nowrap}.hc-dock header{min-width:0}
 
 /* Settings window, laid out like HopCast's */
-.hc-box.hc-setbox{width:min(880px,96vw);height:min(690px,92vh);max-height:none;background:#262626}
+.hc-box.hc-setbox{width:min(940px,96vw);height:min(690px,92vh);max-height:none;background:#282828}
 .hc-setbox .hc-strip2{height:24px;display:grid;place-items:center;font-size:12px;color:#d6d6d6;background:#1e1e1e;border-bottom:0;position:relative}
 .hc-setbox .hc-x{top:0;right:6px;font-size:13px;height:24px;padding:0 8px!important}
 .hc-setbox .hc-inner{padding:0;display:flex;flex-direction:column;border-top:1px solid #1a1a1a;margin-top:0}
 .hc-setbox .hc-content{flex:1;min-height:0;display:grid!important;grid-template-columns:220px 1fr}
 .hc-setbox .hc-btns{justify-content:flex-end;padding:14px 20px;border-top:1px solid #1a1a1a;background:#262626}
-#hcdlg .hc-setbox .hc-btns button{min-width:108px;height:34px;padding:0 14px!important;background:#3b3b3b;font-weight:700;font-size:13px;border-radius:2px}
-#hcdlg .hc-setbox .hc-btns button.hc-pri{background:#3b3b3b!important;color:#fff!important}#hcdlg .hc-setbox .hc-btns button:hover:not(:disabled){background:#4a4a4a!important}#hcdlg .hc-setbox .hc-btns button:disabled{opacity:.45}
+#hcdlg .hc-setbox .hc-btns button{min-width:128px;height:40px;padding:0 14px!important;background:#444444;font-weight:700;font-size:13px;border-radius:2px}
+#hcdlg .hc-setbox .hc-btns button.hc-pri{background:#444444!important;color:#fff!important}#hcdlg .hc-setbox .hc-btns button:hover:not(:disabled){background:#4a4a4a!important}#hcdlg .hc-setbox .hc-btns button:disabled{opacity:.45}
 .hc-btns .hc-left{margin-right:auto}
 .hc-setbox .hc-snav{padding:18px 12px;gap:4px;border-right:1px solid #333;background:#262626}
 #hcdlg .hc-snav button{display:flex;align-items:center;height:40px;padding:0 18px!important;font-size:13px;font-weight:700;text-align:left;background:none;color:#fff;border-radius:3px}
@@ -977,7 +977,7 @@ body.hc-dragging{user-select:none;cursor:grabbing}
 .hc-num{position:relative;display:flex;width:100%}.hc-num input{flex:1;height:34px;background:#1b1b1b!important;border:0!important;border-radius:3px 0 0 3px;padding:0 12px!important;font-size:13px;-moz-appearance:textfield}.hc-num input::-webkit-inner-spin-button,.hc-num input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .hc-spin{display:flex;flex-direction:column;width:22px;gap:1px;background:#262626}.hc-spin button{flex:1;padding:0!important;border-radius:0;background:#383838!important;display:grid;place-items:center;min-height:0;line-height:0}.hc-spin button:first-child{border-radius:0 3px 0 0;transform:none}.hc-spin button:first-child svg{transform:rotate(180deg)}.hc-spin button:last-child{border-radius:0 0 3px 0}.hc-spin svg{width:11px;height:11px}
 .hc-pathbtn{width:100%;height:34px;text-align:left;background:#454545!important;padding:0 12px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hc-plain{color:#d6d6d6}
-#hcdlg{--hc-y:#f4ff2b;--hc-red:#c8415a;--hc-pan:#262626;--hc-dk:#1b1b1b;--hc-bt:#383838;--hc-mut:#8d8d8d}
+#hcdlg{--hc-y:#effc35;--hc-red:#c54054;--hc-pan:#282828;--hc-dk:#1e1e1e;--hc-bt:#444444;--hc-mut:#8d8d8d}
 #hcdlg .hc-spage .hc-chk input{background:transparent;border:1px solid #6a6a6a;padding:0}#hcdlg .hc-spage .hc-chk input:checked{background:var(--hc-y);border-color:var(--hc-y)}
 
 /* HopCast-style Audio Mixer rows and Rec arrow, scene list weights */
@@ -987,3 +987,11 @@ body.hc-dragging{user-select:none;cursor:grabbing}
 #hc-bottom .hc-recmore{width:30px;height:32px;margin-left:-12px;background:#383838!important;border-radius:0 3px 3px 0;justify-content:center;padding:0!important}#hc-bottom .hc-rec{border-radius:3px 0 0 3px}
 .hc-scene{font-weight:400}.hc-scene.on{font-weight:700}
 .hc-ch2 .hc-meter{flex:none;width:100%;height:5px;min-width:0}
+
+/* menus: HopCast look (flat dark list, check marks on the left) */
+#ctxmenu.hc{background:#282828;border:1px solid #1e1e1e;border-radius:0;padding:4px 0;min-width:240px;box-shadow:0 6px 18px #000a;font-size:14px}
+#ctxmenu.hc button{border-radius:0;padding:9px 14px 9px 38px;position:relative;gap:30px}
+#ctxmenu.hc button:hover:not(:disabled),#ctxmenu.hc button:focus{background:#444}
+#ctxmenu.hc button.chk::before{content:'';position:absolute;left:14px;top:50%;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg)}
+#ctxmenu.hc hr{border-top:1px solid #1e1e1e;margin:4px 0}
+#hc-main.locked .hc-split{cursor:default}
