@@ -936,3 +936,11 @@ dialog.h-pick{background:var(--panel);color:var(--fg);border:1px solid var(--lin
 #vt-rlen{margin-top:4px;padding:1px 9px;border-radius:10px;background:var(--acc);color:#fff;font-size:11px;white-space:nowrap;pointer-events:none}#vt-rlen[hidden]{display:none}
 #vt-hs,#vt-he{margin-left:0;z-index:2}#vt-he{margin-left:-14px}#vt-hs{border-radius:6px 0 0 6px}#vt-he{border-radius:0 6px 6px 0}
 #vt-tl.empty #vt-rng{display:none}
+/* Trim video: zoom, scroll and the overview bar */
+#vt-ctl .sp{flex:1}#vt-zoom{display:flex;gap:6px;align-items:center}#vt-zlab{font-size:12px;opacity:.7;margin-right:4px;font-variant-numeric:tabular-nums}
+#vt-strip.stale{opacity:.35}#vt-strip{transition:opacity .15s}
+#vt-ov{position:relative;height:22px;margin:2px 14px 0;background:#16181f;border-radius:6px;touch-action:none;user-select:none;cursor:pointer}
+#vt-ovk{position:absolute;top:6px;bottom:6px;background:var(--acc);opacity:.8;border-radius:3px;pointer-events:none}
+#vt-ovw{position:absolute;top:0;bottom:0;box-sizing:border-box;min-width:8px;border:2px solid #fff;border-radius:5px;background:rgba(255,255,255,.12);cursor:grab}#vt-ov.full #vt-ovw{display:none}
+#vt-ovp{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#ffd24a;pointer-events:none}
+#vt-tl.empty ~ #vt-ov{display:none}
