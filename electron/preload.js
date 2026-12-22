@@ -94,7 +94,7 @@ contextBridge.exposeInMainWorld('sma', {
     open: p => ipcRenderer.invoke('vtrim:open', p),
     pathFor: f => { try { return webUtils.getPathForFile(f); } catch (e) { return ''; } },
     keyframes: t => ipcRenderer.invoke('vtrim:keyframes', t),
-    thumbs: (t, n) => ipcRenderer.invoke('vtrim:thumbs', t, n),
+    thumbs: (t, n, a, b) => ipcRenderer.invoke('vtrim:thumbs', t, n, a, b),
     preview: t => ipcRenderer.invoke('vtrim:preview', t),
     trim: spec => ipcRenderer.invoke('vtrim:trim', spec),
     cancel: () => ipcRenderer.invoke('vtrim:cancel'),
