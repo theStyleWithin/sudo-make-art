@@ -48,9 +48,9 @@ function findKeyframes(token, send) {
 function oneThumb(file, t) { // a small picture of the video at time t
   return new Promise(res => { const c = spawn(ffmpegPath(), ['-hide_banner', '-loglevel', 'error', '-nostdin', '-ss', sec(t), '-i', file, '-frames:v', '1', '-vf', 'scale=-2:72', '-f', 'image2pipe', '-c:v', 'mjpeg', '-q:v', '6', '-'], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }); const parts = []; c.stdout.on('data', d => parts.push(d)); c.on('error', () => res(null)); c.on('close', () => { const b = Buffer.concat(parts); res(b.length > 200 ? 'data:image/jpeg;base64,' + b.toString('base64') : null); }); setTimeout(() => { try { c.kill(); } catch (e) {} }, 20000); });
 }
-async function thumbs(token, count) {
-  const f = files.get(token); if (!f) return []; const n = Math.round(clamp(count, 2, 40, 12)), out = new Array(n).fill(null), todo = [...out.keys()];
-  const worker = async () => { while (todo.length) { const i = todo.shift(); out[i] = await oneThumb(f.path, Math.max(0, Math.min(f.info.duration - 0.2, (i + 0.5) / n * f.info.duration))); } };
+async function thumbs(token, count, from, to) { // pictures spread over from..to (default: the whole video), so a zoomed-in bar can show the part you are looking at
+  const f = files.get(token); if (!f) return []; const d = f.info.duration, n = Math.round(clamp(count, 2, 40, 12)), a = clamp(Number.isFinite(+from) ? +from : 0, 0, d), b = clamp(Number.isFinite(+to) ? +to : d, 0, d), lo = Math.min(a, b), span = Math.max(0.1, Math.abs(b - a)), out = new Array(n).fill(null), todo = [...out.keys()];
+  const worker = async () => { while (todo.length) { const i = todo.shift(); out[i] = await oneThumb(f.path, Math.max(0, Math.min(d - 0.2, lo + (i + 0.5) / n * span))); } };
   await Promise.all([worker(), worker(), worker()]); return out;
 }
 
@@ -122,7 +122,7 @@ function register() {
   ipcMain.handle('vtrim:pick', async e => { const f = process.env.SMA_PICK_VIDEO || (await dialog.showOpenDialog(wnd(e), { title: 'Open a video to trim', properties: ['openFile'], filters: [{ name: 'Videos', extensions: [...VIDEO_EXT].map(x => x.slice(1)) }] })).filePaths[0]; return f ? open(f) : null; });
   ipcMain.handle('vtrim:open', (e, p) => open(p));
   ipcMain.handle('vtrim:keyframes', (e, t) => { const sender = e.sender; return findKeyframes(t, n => { if (!sender.isDestroyed()) sender.send('vtrim:keyframes', { count: n }); }); });
-  ipcMain.handle('vtrim:thumbs', (e, t, n) => thumbs(t, n));
+  ipcMain.handle('vtrim:thumbs', (e, t, n, a, b) => thumbs(t, n, a, b));
   ipcMain.handle('vtrim:preview', (e, t) => makePreview(e, t));
   ipcMain.handle('vtrim:trim', (e, spec) => doTrim(e, spec));
   ipcMain.handle('vtrim:cancel', () => { if (job) { job.cancelled = true; try { job.proc && job.proc.kill(); } catch (e) {} setTimeout(() => { try { job && job.proc && job.proc.kill('SIGKILL'); } catch (e) {} }, 1500); } });
