@@ -443,8 +443,8 @@ body.wr-focus #wr-bar,body.wr-focus #wr-tools,body.wr-focus #wr-outline,body.wr-
 #vtrimview{display:none;flex:1;flex-direction:column;min-height:0}
 #vt-bar{display:flex;gap:10px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}#vt-bar .sp{flex:1}#vt-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40%}
 #vt-main{flex:1;display:flex;flex-direction:column;gap:10px;padding:12px 16px;min-height:0;overflow:auto}
-#vt-stage{position:relative;flex:1;min-height:200px;background:#000;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden}#vt-video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;display:none}#vt-stage.on #vt-video{display:block}
-#vt-empty{position:absolute;text-align:center;opacity:.7;line-height:1.7}#vt-stage.on #vt-empty{display:none}#vt-stage.drop{outline:3px dashed var(--acc);outline-offset:-8px}
+#vtr-stage{position:relative;flex:1;min-height:200px;background:#000;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden}#vt-video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;display:none}#vtr-stage.on #vt-video{display:block}
+#vtr-empty{position:absolute;text-align:center;opacity:.7;line-height:1.7}#vtr-stage.on #vtr-empty{display:none}#vtr-stage.drop{outline:3px dashed var(--acc);outline-offset:-8px}
 #vt-fallback{position:absolute;inset:0;background:rgba(0,0,0,.82);display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;padding:20px}
 #vt-ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#vt-ctl button{min-width:38px}#vt-time{font-variant-numeric:tabular-nums;margin:0 10px;opacity:.9}
 #vt-tl{position:relative;height:78px;background:#16181f;border-radius:8px;user-select:none;touch-action:none;cursor:pointer}#vt-strip{position:absolute;inset:0 0 12px 0;display:flex;overflow:hidden;border-radius:8px 8px 0 0}#vt-strip img{height:100%;flex:1;min-width:0;object-fit:cover;opacity:.85}
@@ -456,7 +456,7 @@ body.wr-focus #wr-bar,body.wr-focus #wr-tools,body.wr-focus #wr-outline,body.wr-
 #vt-ruler{position:relative;height:16px;font-size:11px;opacity:.7}#vt-ruler span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 #vt-sel{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#vt-sel label{display:flex;gap:6px;align-items:center}#vt-sel input{width:120px;font-variant-numeric:tabular-nums}#vt-len{margin-left:auto;font-weight:700}
 #vt-opts{display:flex;gap:6px 18px;align-items:center;flex-wrap:wrap}#vt-hint{flex-basis:100%;margin:2px 0 0}
-#vt-foot{display:flex;gap:10px;align-items:center;padding:8px 12px;background:var(--panel);border-top:1px solid var(--line)}#vt-prog{width:200px}#vt-stat{flex:1;font-size:13px}
+#vtr-foot{display:flex;gap:10px;align-items:center;padding:8px 12px;background:var(--panel);border-top:1px solid var(--line)}#vt-prog{width:200px}#vtr-stat{flex:1;font-size:13px}
 
 /* art tools: pens + shapes flyouts */
 #tools{overflow-y:auto}
@@ -926,3 +926,8 @@ dialog.h-pick{background:var(--panel);color:var(--fg);border:1px solid var(--lin
 #mk-right .rv{display:flex;align-items:center;gap:8px}#mk-right .rv input{flex:1;min-width:0}#mk-right .rv span{min-width:30px;text-align:right;opacity:.7}
 #mk-ask{border:1px solid var(--acc);border-radius:10px;padding:10px 12px;background:#0003}#mk-ask p{margin:0 0 8px;font-size:13px}
 .h-col{white-space:nowrap}#h-grid.col,#h-acrumbs.col,#h-assets.col,.home-bar .col{display:none!important}
+/* Trim video: nothing to drag until a video is open; easier to grab the handles; room at both ends so they are never cut off */
+#vt-tl{margin:0 14px}#vt-tl.empty .vt-h,#vt-tl.empty #vt-dl,#vt-tl.empty #vt-dr,#vt-tl.empty #vt-ph,#vt-tl.empty #vt-snap{display:none}
+#vt-tl.empty::after{content:'Open a video to see its timeline here (click to choose one)';position:absolute;inset:0;display:grid;place-items:center;font-size:13px;opacity:.65}
+.vt-h::before{content:'';position:absolute;top:0;bottom:0;left:-8px;right:-8px}
+#vt-ruler{margin:0 14px}

@@ -18,6 +18,7 @@ const mode = () => document.querySelector('input[name=vt-mode]:checked').value;
 
 // ---------- drawing the timeline ----------
 function paint() {
+  tl.classList.toggle('empty', !info); // with no video there is nothing to drag: the handles are hidden and the bar says what to do
   if (!info) return; const w = tl.clientWidth;
   $('#vt-hs').style.left = xOf(start) + 'px'; $('#vt-he').style.left = xOf(end) + 'px'; $('#vt-dl').style.width = xOf(start) + 'px'; $('#vt-dr').style.width = Math.max(0, w - xOf(end)) + 'px'; $('#vt-ph').style.left = xOf(vid.currentTime || 0) + 'px';
   $('#vt-time').textContent = `${fmt(vid.currentTime || 0)} / ${fmt(dur)}`; $('#vt-len').textContent = 'Clip length ' + fmt(end - start);
@@ -36,17 +37,17 @@ window.addEventListener('resize', () => { if (document.body.classList.contains('
 async function load(i) {
   info = i; dur = i.duration; fps = i.fps > 1 ? i.fps : 25; kf = null; start = 0; end = dur; lastOut = null; $('#vt-reveal').hidden = true; $('#vt-prog').value = 0; $('#vt-fallback').hidden = true; previewNote = false;
   $('#vt-name').textContent = i.name; $('#vt-info').textContent = `${i.width}×${i.height} · ${i.vcodec}${i.acodec ? ' + ' + i.acodec : ' (no sound)'} · ${fps.toFixed(fps % 1 ? 2 : 0)} fps · ${short(dur)} · ${fmtBytes(i.size)}`;
-  $('#vt-stage').classList.add('on'); vid.src = i.url; vid.volume = +$('#vt-vol').value; vid.load(); $('#vt-go').disabled = false; $('#vt-stat').textContent = 'Drag the two handles to choose the part to keep, then press Trim.'; $('#vt-mute').disabled = !i.acodec; if (!i.acodec) $('#vt-mute').checked = false;
+  $('#vtr-stage').classList.add('on'); vid.src = i.url; vid.volume = +$('#vt-vol').value; vid.load(); $('#vt-go').disabled = false; $('#vtr-stat').textContent = 'Drag the two handles to choose the part to keep, then press Trim.'; $('#vt-mute').disabled = !i.acodec; if (!i.acodec) $('#vt-mute').checked = false;
   drawRuler(); layout();
   const token = i.token; api.keyframes(token).then(k => { if (info && info.token === token) { kf = k; layout(); } }).catch(() => {});
   const strip = $('#vt-strip'); strip.textContent = ''; api.thumbs(token, Math.max(6, Math.round(tl.clientWidth / 80))).then(list => { if (!info || info.token !== token) return; strip.textContent = ''; for (const u of list) { const im = el('img', { alt: '' }); if (u) im.src = u; strip.append(im); } }).catch(() => {});
 }
-async function openDialog() { try { const i = await api.pick(); if (i) await load(i); } catch (e) { $('#vt-stat').textContent = clean(e); } }
+async function openDialog() { try { const i = await api.pick(); if (i) await load(i); } catch (e) { $('#vtr-stat').textContent = clean(e); } }
 $('#vt-open').onclick = openDialog;
 const view = $('#vtrimview');
-view.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); $('#vt-stage').classList.add('drop'); } });
-view.addEventListener('dragleave', e => { if (!view.contains(e.relatedTarget)) $('#vt-stage').classList.remove('drop'); });
-view.addEventListener('drop', async e => { e.preventDefault(); $('#vt-stage').classList.remove('drop'); const f = e.dataTransfer.files[0]; if (!f || busy) return; try { const p = api.pathFor(f); if (!p) throw new Error('Could not read that file.'); await load(await api.open(p)); } catch (err) { $('#vt-stat').textContent = clean(err); } });
+view.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); $('#vtr-stage').classList.add('drop'); } });
+view.addEventListener('dragleave', e => { if (!view.contains(e.relatedTarget)) $('#vtr-stage').classList.remove('drop'); });
+view.addEventListener('drop', async e => { e.preventDefault(); $('#vtr-stage').classList.remove('drop'); const f = e.dataTransfer.files[0]; if (!f || busy) return; try { const p = api.pathFor(f); if (!p) throw new Error('Could not read that file.'); await load(await api.open(p)); } catch (err) { $('#vtr-stat').textContent = clean(err); } });
 
 // ---------- playing and moving around ----------
 function seek(t) { vid.currentTime = clamp(t, 0, dur); paint(); }
@@ -54,7 +55,7 @@ function toggle() { if (!info) return; if (vid.paused) { if (vid.currentTime < s
 vid.addEventListener('play', () => { $('#vt-play').textContent = '⏸'; loop(); }); vid.addEventListener('pause', () => { $('#vt-play').textContent = '▶'; paint(); });
 function loop() { cancelAnimationFrame(raf); const tick = () => { if (!vid.paused) { if (vid.currentTime >= end) { vid.pause(); vid.currentTime = end; } paint(); raf = requestAnimationFrame(tick); } }; raf = requestAnimationFrame(tick); }
 vid.addEventListener('seeked', paint); vid.addEventListener('timeupdate', () => { if (vid.paused) paint(); });
-vid.addEventListener('error', () => { if (info && !previewNote) { $('#vt-fallback').hidden = false; $('#vt-stat').textContent = 'This video cannot be shown in the preview, but it can still be trimmed.'; } });
+vid.addEventListener('error', () => { if (info && !previewNote) { $('#vt-fallback').hidden = false; $('#vtr-stat').textContent = 'This video cannot be shown in the preview, but it can still be trimmed.'; } });
 $('#vt-play').onclick = toggle; $('#vt-tostart').onclick = () => seek(start); $('#vt-toend').onclick = () => seek(end);
 const step = n => { vid.pause(); seek((Math.round((vid.currentTime || 0) * fps) + n) / fps + 0.0005); };
 $('#vt-prevframe').onclick = () => step(-1); $('#vt-nextframe').onclick = () => step(1);
@@ -66,6 +67,7 @@ const MIN = 0.05; function setStart(t) { start = clamp(t, 0, Math.max(0, end - M
 for (const [id, set, get] of [['#vt-start', setStart, () => start], ['#vt-end', setEnd, () => end]]) { const f = $(id); const apply = () => { const t = parseTime(f.value); if (t !== null) { set(t); seek(get()); } f.value = fmt(get()); }; f.onkeydown = e => { if (e.key === 'Enter') { apply(); f.blur(); } else if (e.key === 'Escape') { f.value = fmt(get()); f.blur(); } }; f.onblur = apply; }
 // dragging the handles and the playhead
 function drag(el2, move, immediate) { el2.addEventListener('pointerdown', e => { if (!info) return; e.preventDefault(); e.stopPropagation(); el2.setPointerCapture(e.pointerId); if (immediate) move(tOf(e.clientX - tl.getBoundingClientRect().left)); const mv = ev => move(tOf(ev.clientX - tl.getBoundingClientRect().left)), up = () => { el2.removeEventListener('pointermove', mv); el2.removeEventListener('pointerup', up); el2.removeEventListener('pointercancel', up); }; el2.addEventListener('pointermove', mv); el2.addEventListener('pointerup', up); el2.addEventListener('pointercancel', up); }); }
+tl.addEventListener('click', () => { if (!info && !busy) openDialog(); }); // the empty bar opens the file chooser
 drag($('#vt-hs'), t => { setStart(t); vid.pause(); vid.currentTime = start; }); drag($('#vt-he'), t => { setEnd(t); vid.pause(); vid.currentTime = Math.max(start, end - 0.04); }); drag(tl, t => { vid.pause(); seek(t); }, true);
 document.querySelectorAll('input[name=vt-mode]').forEach(r => { r.onchange = paint; });
 document.addEventListener('keydown', e => {
@@ -76,19 +78,19 @@ document.addEventListener('keydown', e => {
 document.addEventListener('sma-mode', e => { if (e.detail !== 'vtrim') vid.pause(); });
 
 // ---------- a lighter copy for the preview ----------
-$('#vt-mkpreview').onclick = async () => { const b = $('#vt-mkpreview'); b.disabled = true; busy = true; $('#vt-cancel').hidden = false; $('#vt-go').hidden = true; $('#vt-stat').textContent = 'Making a preview copy…';
-  try { const r = await api.preview(info.token); previewNote = true; const t = vid.currentTime || 0; vid.src = r.url; vid.load(); vid.addEventListener('loadedmetadata', () => { vid.currentTime = Math.min(t, dur); }, { once: true }); $('#vt-fallback').hidden = true; $('#vt-stat').textContent = 'Preview ready (only for watching: your original is what gets trimmed).'; }
-  catch (e) { $('#vt-stat').textContent = clean(e) === 'Cancelled' ? 'Cancelled.' : clean(e); } finally { b.disabled = false; busy = false; $('#vt-cancel').hidden = true; $('#vt-go').hidden = false; $('#vt-prog').value = 0; } };
+$('#vt-mkpreview').onclick = async () => { const b = $('#vt-mkpreview'); b.disabled = true; busy = true; $('#vt-cancel').hidden = false; $('#vt-go').hidden = true; $('#vtr-stat').textContent = 'Making a preview copy…';
+  try { const r = await api.preview(info.token); previewNote = true; const t = vid.currentTime || 0; vid.src = r.url; vid.load(); vid.addEventListener('loadedmetadata', () => { vid.currentTime = Math.min(t, dur); }, { once: true }); $('#vt-fallback').hidden = true; $('#vtr-stat').textContent = 'Preview ready (only for watching: your original is what gets trimmed).'; }
+  catch (e) { $('#vtr-stat').textContent = clean(e) === 'Cancelled' ? 'Cancelled.' : clean(e); } finally { b.disabled = false; busy = false; $('#vt-cancel').hidden = true; $('#vt-go').hidden = false; $('#vt-prog').value = 0; } };
 
 // ---------- cutting ----------
 api.onProgress(d => { $('#vt-prog').value = d.pct || 0; });
 $('#vt-cancel').onclick = () => api.cancel();
 $('#vt-go').onclick = async () => {
-  if (!info || busy) return; vid.pause(); busy = true; $('#vt-go').hidden = true; $('#vt-cancel').hidden = false; $('#vt-reveal').hidden = true; $('#vt-prog').value = 0; $('#vt-stat').textContent = 'Choose where to save…';
+  if (!info || busy) return; vid.pause(); busy = true; $('#vt-go').hidden = true; $('#vt-cancel').hidden = false; $('#vt-reveal').hidden = true; $('#vt-prog').value = 0; $('#vtr-stat').textContent = 'Choose where to save…';
   try {
     const r = await api.trim({ token: info.token, start, end, mode: mode(), mute: $('#vt-mute').checked, stripMeta: $('#vt-meta').checked });
-    if (r.cancelled) $('#vt-stat').textContent = 'Not saved.'; else { lastOut = r.path; $('#vt-stat').textContent = `Saved ${fmtBytes(r.size)}, ${fmt(r.duration)} long${r.mode === 'lossless' && Math.abs(r.startedAt - start) > 0.01 ? ` (it starts at ${fmt(r.startedAt)}, the keyframe before your start)` : ''}: ${r.path}`; $('#vt-reveal').hidden = false; }
-  } catch (e) { $('#vt-stat').textContent = clean(e) === 'Cancelled' ? 'Cancelled. Nothing was saved.' : 'Could not trim: ' + clean(e); }
+    if (r.cancelled) $('#vtr-stat').textContent = 'Not saved.'; else { lastOut = r.path; $('#vtr-stat').textContent = `Saved ${fmtBytes(r.size)}, ${fmt(r.duration)} long${r.mode === 'lossless' && Math.abs(r.startedAt - start) > 0.01 ? ` (it starts at ${fmt(r.startedAt)}, the keyframe before your start)` : ''}: ${r.path}`; $('#vt-reveal').hidden = false; }
+  } catch (e) { $('#vtr-stat').textContent = clean(e) === 'Cancelled' ? 'Cancelled. Nothing was saved.' : 'Could not trim: ' + clean(e); }
   finally { busy = false; $('#vt-go').hidden = false; $('#vt-cancel').hidden = true; $('#vt-prog').value = 0; }
 };
 $('#vt-reveal').onclick = () => { if (lastOut) api.reveal(lastOut); };
