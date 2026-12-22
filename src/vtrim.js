@@ -20,7 +20,7 @@ const mode = () => document.querySelector('input[name=vt-mode]:checked').value;
 function paint() {
   tl.classList.toggle('empty', !info); // with no video there is nothing to drag: the handles are hidden and the bar says what to do
   if (!info) return; const w = tl.clientWidth;
-  $('#vt-hs').style.left = xOf(start) + 'px'; $('#vt-he').style.left = xOf(end) + 'px'; $('#vt-dl').style.width = xOf(start) + 'px'; $('#vt-dr').style.width = Math.max(0, w - xOf(end)) + 'px'; $('#vt-ph').style.left = xOf(vid.currentTime || 0) + 'px';
+  $('#vt-hs').style.left = xOf(start) + 'px'; $('#vt-he').style.left = xOf(end) + 'px'; { const r = $('#vt-rng'); r.style.left = xOf(start) + 'px'; r.style.width = Math.max(0, xOf(end) - xOf(start)) + 'px'; const rl = $('#vt-rlen'); rl.textContent = 'keeps ' + short(end - start) + (end - start < 60 ? '.' + pad(Math.round(((end - start) % 1) * 10), 1) + ' s' : ''); rl.hidden = xOf(end) - xOf(start) < 110; } $('#vt-dl').style.width = xOf(start) + 'px'; $('#vt-dr').style.width = Math.max(0, w - xOf(end)) + 'px'; $('#vt-ph').style.left = xOf(vid.currentTime || 0) + 'px';
   $('#vt-time').textContent = `${fmt(vid.currentTime || 0)} / ${fmt(dur)}`; $('#vt-len').textContent = 'Clip length ' + fmt(end - start);
   $('#vt-start').value = document.activeElement === $('#vt-start') ? $('#vt-start').value : fmt(start); $('#vt-end').value = document.activeElement === $('#vt-end') ? $('#vt-end').value : fmt(end);
   const snap = $('#vt-snap'), lossless = mode() === 'lossless', k = kf && lossless ? snapBack(start) : start; snap.hidden = !(kf && lossless && start - k > 0.01); snap.style.left = xOf(k) + 'px';
@@ -37,7 +37,7 @@ window.addEventListener('resize', () => { if (document.body.classList.contains('
 async function load(i) {
   info = i; dur = i.duration; fps = i.fps > 1 ? i.fps : 25; kf = null; start = 0; end = dur; lastOut = null; $('#vt-reveal').hidden = true; $('#vt-prog').value = 0; $('#vt-fallback').hidden = true; previewNote = false;
   $('#vt-name').textContent = i.name; $('#vt-info').textContent = `${i.width}×${i.height} · ${i.vcodec}${i.acodec ? ' + ' + i.acodec : ' (no sound)'} · ${fps.toFixed(fps % 1 ? 2 : 0)} fps · ${short(dur)} · ${fmtBytes(i.size)}`;
-  $('#vtr-stage').classList.add('on'); vid.src = i.url; vid.volume = +$('#vt-vol').value; vid.load(); $('#vt-go').disabled = false; $('#vtr-stat').textContent = 'Drag the two handles to choose the part to keep, then press Trim.'; $('#vt-mute').disabled = !i.acodec; if (!i.acodec) $('#vt-mute').checked = false;
+  $('#vtr-stage').classList.add('on'); vid.src = i.url; vid.volume = +$('#vt-vol').value; vid.load(); $('#vt-go').disabled = false; $('#vtr-stat').textContent = 'Drag the purple box to slide it, or pull its edges to resize it. Everything outside the box is cut. Then press Trim.'; $('#vt-mute').disabled = !i.acodec; if (!i.acodec) $('#vt-mute').checked = false;
   drawRuler(); layout();
   const token = i.token; api.keyframes(token).then(k => { if (info && info.token === token) { kf = k; layout(); } }).catch(() => {});
   const strip = $('#vt-strip'); strip.textContent = ''; api.thumbs(token, Math.max(6, Math.round(tl.clientWidth / 80))).then(list => { if (!info || info.token !== token) return; strip.textContent = ''; for (const u of list) { const im = el('img', { alt: '' }); if (u) im.src = u; strip.append(im); } }).catch(() => {});
@@ -68,7 +68,15 @@ for (const [id, set, get] of [['#vt-start', setStart, () => start], ['#vt-end', 
 // dragging the handles and the playhead
 function drag(el2, move, immediate) { el2.addEventListener('pointerdown', e => { if (!info) return; e.preventDefault(); e.stopPropagation(); el2.setPointerCapture(e.pointerId); if (immediate) move(tOf(e.clientX - tl.getBoundingClientRect().left)); const mv = ev => move(tOf(ev.clientX - tl.getBoundingClientRect().left)), up = () => { el2.removeEventListener('pointermove', mv); el2.removeEventListener('pointerup', up); el2.removeEventListener('pointercancel', up); }; el2.addEventListener('pointermove', mv); el2.addEventListener('pointerup', up); el2.addEventListener('pointercancel', up); }); }
 tl.addEventListener('click', () => { if (!info && !busy) openDialog(); }); // the empty bar opens the file chooser
-drag($('#vt-hs'), t => { setStart(t); vid.pause(); vid.currentTime = start; }); drag($('#vt-he'), t => { setEnd(t); vid.pause(); vid.currentTime = Math.max(start, end - 0.04); }); drag(tl, t => { vid.pause(); seek(t); }, true);
+// the edges keep the spot you grabbed them at (no jump), and the middle of the box slides the whole clip
+function dragEdge(el2, get, set, after) { el2.addEventListener('pointerdown', e => { if (!info) return; e.preventDefault(); e.stopPropagation(); el2.setPointerCapture(e.pointerId); const grab = e.clientX - tl.getBoundingClientRect().left - xOf(get());
+  const mv = ev => { set(tOf(ev.clientX - tl.getBoundingClientRect().left - grab)); vid.pause(); after(); }, up = () => { el2.removeEventListener('pointermove', mv); el2.removeEventListener('pointerup', up); el2.removeEventListener('pointercancel', up); };
+  el2.addEventListener('pointermove', mv); el2.addEventListener('pointerup', up); el2.addEventListener('pointercancel', up); }); }
+dragEdge($('#vt-hs'), () => start, setStart, () => { vid.currentTime = start; }); dragEdge($('#vt-he'), () => end, setEnd, () => { vid.currentTime = Math.max(start, end - 0.04); });
+{ const rng = $('#vt-rng'); rng.addEventListener('pointerdown', e => { if (!info) return; e.preventDefault(); e.stopPropagation(); rng.setPointerCapture(e.pointerId); const len = end - start, off = tOf(e.clientX - tl.getBoundingClientRect().left) - start;
+  const mv = ev => { const s = clamp(tOf(ev.clientX - tl.getBoundingClientRect().left) - off, 0, Math.max(0, dur - len)); start = s; end = s + len; vid.pause(); vid.currentTime = start; paint(); }, up = () => { rng.removeEventListener('pointermove', mv); rng.removeEventListener('pointerup', up); rng.removeEventListener('pointercancel', up); };
+  rng.addEventListener('pointermove', mv); rng.addEventListener('pointerup', up); rng.addEventListener('pointercancel', up); }); }
+drag(tl, t => { vid.pause(); seek(t); }, true);
 document.querySelectorAll('input[name=vt-mode]').forEach(r => { r.onchange = paint; });
 document.addEventListener('keydown', e => {
   if (!document.body.classList.contains('vtrim-mode') || !info) return; const t = e.target; if (t && (t.tagName === 'INPUT' && t.type === 'text' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return; const k = e.key;
