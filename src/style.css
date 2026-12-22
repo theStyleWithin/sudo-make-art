@@ -573,7 +573,6 @@ body.wr-focus #wr-bar,body.wr-focus #wr-tools,body.wr-focus #wr-outline,body.wr-
 #lv-sel{position:absolute;border:2px solid var(--hc-y);pointer-events:none}#lv-sel .lv-h{position:absolute;right:-7px;bottom:-7px;width:12px;height:12px;background:#fff;border:2px solid var(--hc-y);pointer-events:auto;cursor:nwse-resize}
 #hc-note{background:#41262e;color:#ffd9d9;padding:6px 12px;border-radius:3px}
 #hc-strip{display:flex;align-items:center;gap:8px;background:#262626;padding:7px 16px;border-radius:3px;flex:none}#hc-srclabel{width:230px;font-size:12px}
-#hc-docks{display:flex;gap:8px;height:205px;flex:none}#hc-docks.none{display:none}
 .hc-dock{flex:1;min-width:0;background:var(--hc-pan);border-radius:3px;display:flex;flex-direction:column;padding:12px 14px;overflow:hidden}.hc-dock[hidden]{display:none}
 .hc-dock header{display:flex;align-items:center;gap:4px;margin-bottom:8px}.hc-dock header b{font-size:13px;margin-right:8px}.hc-dock header button{background:none!important;padding:4px 6px;display:flex;align-items:center}.hc-dock header button:hover{background:#383838!important}
 .hc-coll{font-size:13px;color:#cfcfcf}.hc-coll i{display:inline-flex;vertical-align:middle}
@@ -612,7 +611,7 @@ body.wr-focus #wr-bar,body.wr-focus #wr-tools,body.wr-focus #wr-outline,body.wr-
 .hc-set{display:grid!important;grid-template-columns:150px 1fr}.hc-set .hc-strip2,.hc-set .hc-x{grid-column:1/-1}
 .hc-snav{display:flex;flex-direction:column;gap:6px;padding:16px 10px;border-right:1px solid #333}.hc-snav button{background:none!important;text-align:left;font-weight:700;padding:9px 12px!important}.hc-snav button.on{background:var(--hc-y)!important;color:#000!important}
 .hc-spage{padding:10px 24px 20px;overflow:auto;max-height:60vh}
-@media (max-width:900px){#hc-docks{flex-wrap:wrap;height:auto}.hc-dock{min-height:150px}}
+@media (max-width:900px){#hc-mid{flex-direction:column}#hc-zl,#hc-zr{width:auto;height:var(--sz);flex-direction:row}.hc-zone .hc-dock{min-height:120px}}
 .hc-dock header{background:none!important;border:0!important;padding:0!important;height:auto!important;min-height:0}
 #hc-chlist{scrollbar-width:none}#hc-chlist::-webkit-scrollbar{display:none}
 .hc-list{scrollbar-width:thin}
@@ -926,3 +925,29 @@ dialog.h-pick{background:var(--panel);color:var(--fg);border:1px solid var(--lin
 #mk-right .rv{display:flex;align-items:center;gap:8px}#mk-right .rv input{flex:1;min-width:0}#mk-right .rv span{min-width:30px;text-align:right;opacity:.7}
 #mk-ask{border:1px solid var(--acc);border-radius:10px;padding:10px 12px;background:#0003}#mk-ask p{margin:0 0 8px;font-size:13px}
 .h-col{white-space:nowrap}#h-grid.col,#h-acrumbs.col,#h-assets.col,.home-bar .col{display:none!important}
+
+/* Sudo Make Live docks: panels around the picture */
+#hc-main{position:relative}#hc-mid{flex:1;display:flex;gap:8px;min-height:0}#hc-center{flex:1;display:flex;flex-direction:column;min-width:0;gap:8px}
+.hc-zone{position:relative;display:flex;gap:8px;flex:none}.hc-zone[hidden]{display:none}
+#hc-zt,#hc-zb{flex-direction:row;height:var(--sz,160px)}#hc-zl,#hc-zr{flex-direction:column;width:var(--sz,270px)}
+.hc-zone .hc-dock{flex:1 1 0;min-width:0;min-height:0}
+.hc-split{position:absolute;z-index:3;opacity:.0;background:var(--hc-y);transition:opacity .1s}.hc-split:hover,.hc-split.on{opacity:.8}
+#hc-zt .hc-split{left:0;right:0;bottom:-6px;height:4px;cursor:ns-resize}#hc-zb .hc-split{left:0;right:0;top:-6px;height:4px;cursor:ns-resize}
+#hc-zl .hc-split{top:0;bottom:0;right:-6px;width:4px;cursor:ew-resize}#hc-zr .hc-split{top:0;bottom:0;left:-6px;width:4px;cursor:ew-resize}
+.hc-dt{cursor:grab;user-select:none;touch-action:none}.hc-dt:active{cursor:grabbing}
+.hc-dock header .hc-dx{margin-left:2px;color:#bdbdbd}.hc-dock header .hc-dx:hover{color:#fff}.hc-dock header{flex:none}
+#hc-drops{display:none;position:absolute;inset:0;z-index:30}#hc-main.dragging #hc-drops{display:block}
+.hc-drop{position:absolute;display:grid;place-items:center;background:rgba(244,255,43,.07);border:2px dashed rgba(244,255,43,.45);border-radius:6px;font-weight:700;color:var(--hc-y);font-size:15px;text-transform:uppercase;letter-spacing:.08em}.hc-drop.on{background:rgba(244,255,43,.28)}
+.hc-drop[data-zone=top]{left:0;right:0;top:0;height:24%}.hc-drop[data-zone=bottom]{left:0;right:0;bottom:0;height:24%}
+.hc-drop[data-zone=left]{left:0;top:26%;bottom:26%;width:26%}.hc-drop[data-zone=right]{right:0;top:26%;bottom:26%;width:26%}
+.hc-ghost{position:fixed;z-index:200;pointer-events:none;background:var(--hc-pan);border:1px solid var(--hc-y);color:#fff;padding:6px 12px;border-radius:4px;font-weight:700;opacity:.92}
+body.hc-dragging{user-select:none;cursor:grabbing}
+#hc-zl .hc-ch input[type=range],#hc-zr .hc-ch input[type=range]{width:64px}#hc-zl .hc-ch .hc-nm,#hc-zr .hc-ch .hc-nm{max-width:72px}
+.hc-mnow{text-align:center;font-weight:700;color:#cfcfcf;padding:10px 8px;min-height:40px;display:grid;place-items:center;font-size:12px}
+.hc-mtr{display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 0}.hc-mtr button{background:none!important;padding:6px!important;color:#ddd;position:relative}.hc-mtr button:hover{background:#383838!important}.hc-mtr button.on{color:var(--hc-y)}.hc-mtr .hc-mplay{padding:4px 8px!important}.hc-one{position:absolute;right:2px;bottom:0;font-style:normal;font-size:9px;font-weight:700}
+.hc-mprog{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--hc-mut);padding:2px 0 8px}.hc-mprog input{flex:1;padding:0;accent-color:var(--hc-y)}
+.hc-mrow{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:2px;cursor:pointer}.hc-mrow:hover{background:#2e2e2e}.hc-mrow.on .hc-nm{color:var(--hc-y)}.hc-mrow .hc-ib{opacity:0}.hc-mrow:hover .hc-ib{opacity:1}
+.hc-mempty{display:grid;place-items:center;color:#555;margin:6px 0}
+#hc-music .hc-list{min-height:60px}.hc-ypri{background:var(--hc-y)!important;color:#000!important;font-weight:700;padding:10px!important;margin-top:8px;flex:none}
+.hc-note2{display:flex;flex-direction:column;gap:1px;padding:6px 4px;border-bottom:1px solid #303030}.hc-note2 small{color:var(--hc-mut)}
+.hc-dock header b{white-space:nowrap}.hc-dock header{min-width:0}

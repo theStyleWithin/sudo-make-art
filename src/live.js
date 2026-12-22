@@ -1,6 +1,7 @@
 // Sudo Make Live (the page side). The look and the way of working follow HopCast, the author's own streaming studio:
-// a channel bar on top, a menu bar, one big preview, a Properties / Filters strip, three docks (Scenes, Sources, Audio
-// Mixer), a bottom bar with Go Live and Rec, and a tool column on the right. No account, any server you type in, several
+// a channel bar on top, a menu bar, one big preview, a Properties / Filters strip, docks (Scenes, Sources, Audio Mixer,
+// Music Playlist, Notifications) that can sit above, below, left or right of the preview, a bottom bar with Go Live and Rec,
+// and a tool column on the right. No account, any server you type in, several
 // servers from one encode, keys kept encrypted on this computer, and no viewer numbers or platform nudges.
 // The scene is drawn on a canvas here, sent to the main process as a WebM stream, encoded once and copied to every
 // switched-on channel and to the recording (electron/live.js).
@@ -26,6 +27,7 @@ const ICON = {
   screen: I('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'), media: I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>'), text: I('<path d="M5 6h14M12 6v13M9 19h6"/>'), color: I('<rect x="4" y="4" width="16" height="16" rx="2" fill="currentColor"/>'),
   chev: I('<path d="M6 9l6 6 6-6"/>', 14),
 };
+Object.assign(ICON, { prev: I('<path d="M6 5v14M19 5L9 12l10 7z"/>', 22), next: I('<path d="M18 5v14M5 5l10 7-10 7z"/>', 22), play: I('<path d="M7 4l13 8-13 8z"/>', 26), pause: I('<path d="M8 5v14M16 5v14"/>', 26), shuffle: I('<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>', 20), loop: I('<path d="M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4"/>', 20), close: I('<path d="M6 6l12 12M18 6L6 18"/>', 14) });
 function icons() {
   [['#hc-addscene', 'plus'], ['#hc-trans', 'trans'], ['#hc-addsrc', 'plus'], ['#hc-muteall', 'speaker'], ['#hc-mixset', 'gear'], ['#hc-resgear', 'gear']].forEach(([s, k]) => { $(s).innerHTML = ICON[k]; });
   $('#hc-coll i').innerHTML = ICON.chev;
@@ -35,7 +37,8 @@ function icons() {
 let st; try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 st = st || {};
 if (st.scenes && !st.cols) st.cols = [{ id: uid(), name: 'Untitled', scenes: st.scenes, cur: st.cur || 0, sel: st.sel || null }]; delete st.scenes;
-st = Object.assign({ cols: [{ id: uid(), name: 'Untitled', scenes: [{ id: uid(), name: 'Scene 1', items: [] }], cur: 0, sel: null }], col: 0, set: {}, audio: [{ id: uid(), name: 'Mic/Aux', device: '', vol: 1, mute: false }], profiles: {}, trans: { type: 'cut', ms: 300 }, chbar: true, docks: { scenes: true, sources: true, mixer: true }, snap: { on: true, sens: 10, edge: true, other: true, center: false }, studio: false, music: { files: [], vol: 1, i: 0 } }, st);
+st = Object.assign({ cols: [{ id: uid(), name: 'Untitled', scenes: [{ id: uid(), name: 'Scene 1', items: [] }], cur: 0, sel: null }], col: 0, set: {}, audio: [{ id: uid(), name: 'Mic/Aux', device: '', vol: 1, mute: false }], profiles: {}, trans: { type: 'cut', ms: 300 }, chbar: true, docks: { scenes: true, sources: true, mixer: true }, snap: { on: true, sens: 10, edge: true, other: true, center: false }, studio: false, music: { files: [], vol: 1, i: 0, shuffle: false, loop: 'all' } }, st);
+st.music = Object.assign({ files: [], vol: 1, i: 0, shuffle: false, loop: 'all' }, st.music);
 st.set = Object.assign({ res: '1280x720', fps: 30, vbr: 4500, abr: 160, encoder: 'x264', preset: 'veryfast', recFormat: 'mkv', alsoRecord: false }, st.set);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st, (k, v) => (k[0] === '_' || k === 'err' ? undefined : v))); } catch (e) {} };
 const colo = () => st.cols[Math.min(st.col, st.cols.length - 1)];
@@ -45,7 +48,7 @@ const progScene = () => (st.studio && progId && colo().scenes.find(s => s.id ===
 const item = id => scene().items.find(i => i.id === id);
 let info = { nvenc: false, protocols: ['rtmp', 'rtmps', 'srt'], recordDir: '' }, channels = [], status = { live: false }, notices = [], unread = 0;
 const flash = t => { const n = $('#hc-note'); n.textContent = t; n.hidden = !t; clearTimeout(flash.t); if (t) flash.t = setTimeout(() => { n.hidden = true; }, 9000); };
-const notify = t => { notices.unshift({ t, at: Date.now() }); notices.length = Math.min(notices.length, 40); unread++; sidebar(); flash(t); };
+const notify = t => { notices.unshift({ t, at: Date.now() }); notices.length = Math.min(notices.length, 40); if (!visible('notes')) unread++; sidebar(); renderNotes(); flash(t); };
 api.info().then(i => { info = i; });
 api.channels().then(c => { channels = c; chbar(); });
 const canvas = $('#lv-canvas'), ctx = canvas.getContext('2d'), pvc = el('canvas', { width: 1280, height: 720 }), pctx = pvc.getContext('2d');
@@ -111,13 +114,17 @@ function renameInline(node, value, done) {
 
 // ---------- music (the note icon): files from Sources, played into the mix ----------
 const music = { el: null, gain: null, mute: false, _bar: null, an: null };
+const musicLib = () => st.music.files.map(libSrc).filter(Boolean);
+function musicNext(dir) { const n = musicLib().length, i = st.music.i; if (st.music.shuffle && n > 1) { let j; do { j = Math.floor(Math.random() * n); } while (j === i); return j; } return (i + dir + n) % Math.max(1, n); }
 function playMusic(i) {
-  const lib = st.music.files.map(libSrc).filter(Boolean); if (!lib.length) return stopMusic();
-  st.music.i = (i + lib.length) % lib.length; const s = lib[st.music.i]; ensureAudio();
-  if (!music.el) { music.el = el('audio', {}); music.el.onended = () => playMusic(st.music.i + 1); const sn = actx.createMediaElementSource(music.el); music.gain = actx.createGain(); music.an = actx.createAnalyser(); music.an.fftSize = 512; music.gain.gain.value = st.music.vol; sn.connect(music.gain); music.gain.connect(music.an); music.gain.connect(mixDest); music.gain.connect(actx.destination); }
-  music.el.src = URL.createObjectURL(s.blob); music.el.play().catch(() => {}); mixer(); sidebar();
+  const lib = musicLib(); if (!lib.length) return stopMusic();
+  st.music.i = (i + lib.length) % lib.length; const s = lib[st.music.i]; ensureAudio(); save();
+  if (!music.el) { music.el = el('audio', {}); music.el.onended = () => { const last = !st.music.shuffle && st.music.i === musicLib().length - 1; if (st.music.loop === 'one') playMusic(st.music.i); else if (st.music.loop === 'off' && last) { music.el.currentTime = 0; renderMusic(); } else playMusic(musicNext(1)); }; for (const ev of ['timeupdate', 'loadedmetadata', 'play', 'pause', 'ended']) music.el.addEventListener(ev, musicTick);
+    const sn = actx.createMediaElementSource(music.el); music.gain = actx.createGain(); music.an = actx.createAnalyser(); music.an.fftSize = 512; music.gain.gain.value = st.music.vol; sn.connect(music.gain); music.gain.connect(music.an); music.gain.connect(mixDest); music.gain.connect(actx.destination); }
+  music.el.src = URL.createObjectURL(s.blob); music.el.play().catch(() => {}); mixer(); sidebar(); renderMusic();
 }
-function stopMusic() { if (music.el) { music.el.pause(); music.el.removeAttribute('src'); } mixer(); sidebar(); }
+function stopMusic() { if (music.el) { music.el.pause(); music.el.removeAttribute('src'); } mixer(); sidebar(); renderMusic(); }
+function musicToggle() { const lib = musicLib(); if (!lib.length) return musicDialog(); if (!music.el || !music.el.getAttribute('src')) return playMusic(st.music.i); if (music.el.paused) music.el.play().catch(() => {}); else music.el.pause(); }
 
 // ---------- the scene (drawn on the canvases) ----------
 const rt = new Map(); // item id -> { el, stream, err }
@@ -391,21 +398,88 @@ function removeItem(id) { dropRuntime(id); scene().items = scene().items.filter(
 function addItem(o) { const it = Object.assign({ id: uid(), visible: true, x: 0, y: 0, w: 0, h: 0 }, o); scene().items.push(it); colo().sel = it.id; save(); list(); runtime(it); return it; }
 function render() { sizeCanvas(false); if (!progId) progId = scene().id; scenesList(); list(); mixer(); layout(); chbar(); sidebar(); bottom(); }
 function layout() {
-  document.querySelectorAll('.hc-dock').forEach(d => { const k = d.id.replace('hc-', ''); d.hidden = st.docks[k] === false; }); $('#hc-docks').classList.toggle('none', !Object.values(st.docks).some(Boolean));
+  layoutDocks();
   $('#hc-pvbox').classList.toggle('on', !!st.studio); $('#hc-pvbox .hc-lbl').hidden = $('#hc-pgbox .hc-lbl').hidden = !st.studio; $('#hc-preview').classList.toggle('studio', !!st.studio);
 }
 $('#hc-addscene').onclick = () => { const c = colo(); c.scenes.push({ id: uid(), name: 'Scene ' + (c.scenes.length + 1), items: [] }); c.cur = c.scenes.length - 1; c.sel = null; if (!st.studio) switchProgram(scene().id); save(); render(); };
-$('#hc-scmore').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, sceneMenu()); };
+$('#hc-scmore').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [...sceneMenu(), 'sep', ...dockMenu('scenes')]); };
 $('#hc-trans').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [{ label: (st.trans.type === 'cut' ? '✓ ' : '') + 'Cut', fn: () => { st.trans.type = 'cut'; save(); } }, { label: (st.trans.type === 'fade' ? '✓ ' : '') + 'Fade', fn: () => { st.trans.type = 'fade'; save(); } }, 'sep', ...[200, 300, 500, 1000].map(ms => ({ label: (st.trans.ms === ms ? '✓ ' : '') + ms + ' ms', fn: () => { st.trans.ms = ms; save(); } }))]); };
 $('#hc-coll').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [...st.cols.map((c, i) => ({ label: (i === st.col ? '✓ ' : '') + c.name, fn: () => { st.col = i; progId = null; save(); render(); } })), 'sep', { label: 'New collection…', fn: newCollection }]); };
 function newCollection() { const c = { id: uid(), name: 'Collection ' + (st.cols.length + 1), scenes: [{ id: uid(), name: 'Scene 1', items: [] }], cur: 0, sel: null }; st.cols.push(c); st.col = st.cols.length - 1; progId = null; save(); render(); }
 $('#hc-addsrc').onclick = addDialog;
-$('#hc-srcmore').onclick = ev => { const it = colo().sel && item(colo().sel), r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, it ? itemMenu(it) : [{ label: 'Add a source…', fn: addDialog }]); };
+$('#hc-srcmore').onclick = ev => { const it = colo().sel && item(colo().sel), r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [...(it ? itemMenu(it) : [{ label: 'Add a source…', fn: addDialog }]), 'sep', ...dockMenu('sources')]); };
 $('#hc-props').onclick = () => { const it = colo().sel && item(colo().sel); if (it) propsDialog(it); };
 $('#hc-filters').onclick = () => { const it = colo().sel && item(colo().sel); if (it) filtersDialog(it); };
 $('#hc-muteall').onclick = () => { allMuted = !allMuted; st.audio.forEach(a => { a.mute = allMuted; const i = inputs.get(a.id); if (i) i.gain.gain.value = allMuted ? 0 : a.vol; }); $('#hc-muteall').innerHTML = allMuted ? ICON.speakerOff : ICON.speaker; save(); mixer(); };
 $('#hc-mixset').onclick = () => settingsDialog('Audio');
-$('#hc-mixmore').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [{ label: 'Add an audio input…', fn: addDialog }, { label: 'Remove the last audio input', disabled: st.audio.length < 1, fn: () => { const a = st.audio.pop(); if (a) closeInput(a.id); save(); mixer(); } }]); };
+$('#hc-mixmore').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [{ label: 'Add an audio input…', fn: addDialog }, { label: 'Remove the last audio input', disabled: st.audio.length < 1, fn: () => { const a = st.audio.pop(); if (a) closeInput(a.id); save(); mixer(); } }, 'sep', ...dockMenu('mixer')]); };
+
+// ---------- docks: panels that can sit above, below, left or right of the preview ----------
+// Each panel (a "dock") has a title you can drag to another side, a menu with "Move to…", and a close button. The Docks menu and
+// the icons on the right bring them back. The sizes of the four sides are dragged on the thin line between a side and the picture.
+const ZONES = ['top', 'left', 'right', 'bottom'];
+const DOCKS = { scenes: { title: 'Scenes', home: 'top' }, music: { title: 'Music Playlist', home: 'left' }, mixer: { title: 'Audio Mixer', home: 'right' }, sources: { title: 'Sources', home: 'bottom' }, notes: { title: 'Notifications', home: 'right' } };
+const ZSIZE = { top: 150, left: 270, right: 280, bottom: 190 };
+const defaultLay = () => ({ z: { top: ['scenes'], left: [], right: ['mixer'], bottom: ['sources'] }, home: Object.fromEntries(Object.entries(DOCKS).map(([k, d]) => [k, d.home])), size: { ...ZSIZE } });
+function normLay() { // keeps whatever was saved if it makes sense, otherwise the default (also moves over the old on/off list of the three first docks)
+  let L = st.lay; if (!L || typeof L !== 'object') { L = defaultLay(); if (st.docks) for (const k of ['scenes', 'sources', 'mixer']) if (st.docks[k] === false) for (const z of ZONES) L.z[z] = L.z[z].filter(x => x !== k); }
+  const seen = new Set(); L.z = L.z || {}; for (const z of ZONES) L.z[z] = (Array.isArray(L.z[z]) ? L.z[z] : []).filter(id => DOCKS[id] && !seen.has(id) && seen.add(id));
+  L.home = Object.assign(defaultLay().home, L.home); for (const id of Object.keys(L.home)) if (!ZONES.includes(L.home[id])) L.home[id] = DOCKS[id] ? DOCKS[id].home : 'bottom';
+  L.size = Object.assign({ ...ZSIZE }, L.size); for (const z of ZONES) L.size[z] = Math.max(90, Math.min(900, +L.size[z] || ZSIZE[z])); st.lay = L; return L;
+}
+normLay();
+const visible = id => { const L = st.lay || normLay(); return ZONES.some(z => (L.z[z] || []).includes(id)); };
+const zoneEl = z => $({ top: '#hc-zt', left: '#hc-zl', right: '#hc-zr', bottom: '#hc-zb' }[z]);
+const dockEl = id => $('#hc-' + id);
+function buildDock(id, title, bodyHTML) { const d = el('section', { className: 'hc-dock', id: 'hc-' + id }); d.innerHTML = `<header><b>${title}</b><span class="sp"></span><button class="hc-dm" title="More" aria-label="More">⋮</button></header>${bodyHTML}`; $('#hc-bin').append(d); return d; }
+function chrome(id) { // the drag handle and the close button, on every dock
+  const d = dockEl(id), h = d.querySelector('header'); if (h.dataset.chrome) return; h.dataset.chrome = '1'; const b = h.querySelector('b'); b.classList.add('hc-dt'); b.title = 'Drag to move this panel to another side';
+  const x = el('button', { className: 'hc-dx', title: 'Close this panel (bring it back from the Docks menu)', innerHTML: ICON.close }); x.setAttribute('aria-label', 'Close this panel'); x.onclick = () => closeDock(id); h.append(x);
+  b.addEventListener('pointerdown', ev => dockDrag(ev, id)); h.addEventListener('contextmenu', ev => { ev.preventDefault(); SMA_CTX.show(ev.clientX, ev.clientY, dockMenu(id)); });
+}
+function dockMenu(id) { const z = ZONES.find(zz => st.lay.z[zz].includes(id)); return [...ZONES.map(zz => ({ label: (z === zz ? '✓ ' : '') + 'Move to ' + zz, fn: () => moveDock(id, zz) })), 'sep', { label: 'Close this panel', fn: () => closeDock(id) }, { label: 'Reset the layout', fn: resetLayout }]; }
+function moveDock(id, zone, idx) { for (const z of ZONES) st.lay.z[z] = st.lay.z[z].filter(x => x !== id); const a = st.lay.z[zone]; a.splice(idx === undefined ? a.length : Math.max(0, Math.min(a.length, idx)), 0, id); st.lay.home[id] = zone; save(); layoutDocks(); }
+function closeDock(id) { for (const z of ZONES) st.lay.z[z] = st.lay.z[z].filter(x => x !== id); save(); layoutDocks(); sidebar(); }
+function toggleDock(id) { if (visible(id)) closeDock(id); else { if (id === 'notes') { unread = 0; } moveDock(id, st.lay.home[id] || DOCKS[id].home); renderNotes(); sidebar(); } }
+function resetLayout() { st.lay = defaultLay(); save(); layoutDocks(); sidebar(); notify('Put the panels back where they started.'); }
+function layoutDocks() {
+  normLay(); const L = st.lay;
+  for (const z of ZONES) { const ze = zoneEl(z), ids = L.z[z]; ze.hidden = !ids.length; ze.style.setProperty('--sz', L.size[z] + 'px'); ids.forEach(id => ze.append(dockEl(id))); ze.append(ze.querySelector('.hc-split') || splitter(z, ze)); }
+  for (const id of Object.keys(DOCKS)) { dockEl(id).hidden = false; if (!visible(id)) $('#hc-bin').append(dockEl(id)); }
+}
+function splitter(z, ze) { const s = el('div', { className: 'hc-split', title: 'Drag to resize' }); s.addEventListener('pointerdown', ev => { ev.preventDefault(); s.setPointerCapture(ev.pointerId); s.classList.add('on'); const mv = e => { const r = ze.getBoundingClientRect(), m = $('#hc-main').getBoundingClientRect(); const v = z === 'top' ? e.clientY - r.top : z === 'bottom' ? r.bottom - e.clientY : z === 'left' ? e.clientX - r.left : r.right - e.clientX; const max = (z === 'top' || z === 'bottom' ? m.height : m.width) * 0.6; st.lay.size[z] = Math.round(Math.max(90, Math.min(max, v))); ze.style.setProperty('--sz', st.lay.size[z] + 'px'); },
+    up = () => { s.classList.remove('on'); s.removeEventListener('pointermove', mv); s.removeEventListener('pointerup', up); s.removeEventListener('pointercancel', up); save(); }; s.addEventListener('pointermove', mv); s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up); }); return s; }
+function dockDrag(ev, id) { // drag a panel by its title onto one of the four sides
+  if (ev.button !== 0) return; ev.preventDefault(); const sx = ev.clientX, sy = ev.clientY, main = $('#hc-main'); let on = false, ghost = null, hit = null;
+  const mv = e => { if (!on) { if (Math.hypot(e.clientX - sx, e.clientY - sy) < 6) return; on = true; ghost = el('div', { className: 'hc-ghost', textContent: DOCKS[id].title }); document.body.append(ghost); main.classList.add('dragging'); document.body.classList.add('hc-dragging'); }
+    ghost.style.left = e.clientX + 14 + 'px'; ghost.style.top = e.clientY + 10 + 'px'; const t = document.elementFromPoint(e.clientX, e.clientY), h = t && t.closest && t.closest('.hc-drop'); if (h !== hit) { if (hit) hit.classList.remove('on'); hit = h; if (hit) hit.classList.add('on'); } },
+  up = e => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); if (!on) return; ghost.remove(); main.classList.remove('dragging'); document.body.classList.remove('hc-dragging'); if (hit) hit.classList.remove('on');
+    if (!hit || e.type === 'pointercancel') return; const z = hit.dataset.zone, horiz = z === 'top' || z === 'bottom'; let idx = 0; for (const o of st.lay.z[z]) { if (o === id) continue; const r = dockEl(o).getBoundingClientRect(); if (horiz ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2) idx++; } moveDock(id, z, idx); };
+  document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+}
+// the Music Playlist panel (Sources → playlist, played into the mix) and the Notifications panel
+const mmss = s => { s = Number.isFinite(s) ? Math.max(0, Math.floor(s)) : 0; return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+buildDock('music', 'Music Playlist', '<div class="hc-mnow" id="hc-munow"></div><div class="hc-mtr"><button id="hc-mu-loop" title="Repeat: all, one, or off"></button><button id="hc-mu-prev" title="Previous song"></button><button id="hc-mu-play" class="hc-mplay" title="Play or pause"></button><button id="hc-mu-next" title="Next song"></button><button id="hc-mu-shuf" title="Shuffle"></button></div><div class="hc-mprog"><span id="hc-mut1">00:00</span><input type="range" id="hc-museek" min="0" max="1000" value="0" title="Seek"><span id="hc-mut2">00:00</span></div><div class="hc-list" id="hc-mulist"></div><button id="hc-muadd" class="hc-ypri">Add Source</button>');
+buildDock('notes', 'Notifications', '<div class="hc-list" id="hc-nlist"></div>');
+function renderMusic() {
+  const lib = musicLib(), playing = !!(music.el && music.el.getAttribute('src')), cur = playing && lib[st.music.i];
+  $('#hc-munow').textContent = cur ? cur.name : 'No song is being played.'; $('#hc-mu-play').innerHTML = music.el && !music.el.paused ? ICON.pause : ICON.play;
+  $('#hc-mu-loop').innerHTML = ICON.loop + (st.music.loop === 'one' ? '<i class="hc-one">1</i>' : ''); $('#hc-mu-loop').classList.toggle('on', st.music.loop !== 'off'); $('#hc-mu-prev').innerHTML = ICON.prev; $('#hc-mu-next').innerHTML = ICON.next; $('#hc-mu-shuf').innerHTML = ICON.shuffle; $('#hc-mu-shuf').classList.toggle('on', st.music.shuffle);
+  const box = $('#hc-mulist'); box.textContent = '';
+  if (!lib.length) box.append(el('div', { className: 'hc-mempty' }), el('p', { className: 'hc-empty', textContent: 'There is no music in the playlist.\nPlease add a source.' })), box.firstChild.innerHTML = ICON.music.replace(/width="20" height="20"/, 'width="84" height="84"');
+  lib.forEach((s, i) => { const row = el('div', { className: 'hc-mrow' + (cur && i === st.music.i ? ' on' : '') }); const nm = el('span', { className: 'hc-nm', textContent: s.name, title: s.name }), rm = el('button', { className: 'hc-ib', innerHTML: ICON.close, title: 'Take it out of the playlist' });
+    rm.onclick = ev => { ev.stopPropagation(); st.music.files = st.music.files.filter(x => x !== s.id); if (cur && i <= st.music.i && st.music.i > 0) st.music.i--; save(); renderMusic(); }; row.ondblclick = () => playMusic(i); row.onclick = () => playMusic(i); row.append(nm, rm); box.append(row); });
+  musicTick();
+}
+function musicTick() { const e = music.el, d = e && e.duration, c = e ? e.currentTime : 0; $('#hc-mut1').textContent = mmss(c); $('#hc-mut2').textContent = mmss(d); if (document.activeElement !== $('#hc-museek')) $('#hc-museek').value = d > 0 && Number.isFinite(d) ? Math.round(c / d * 1000) : 0; const p = $('#hc-mu-play'); if (p) p.innerHTML = e && !e.paused ? ICON.pause : ICON.play; }
+$('#hc-mu-play').onclick = musicToggle; $('#hc-mu-prev').onclick = () => playMusic(musicNext(-1)); $('#hc-mu-next').onclick = () => playMusic(musicNext(1));
+$('#hc-mu-shuf').onclick = () => { st.music.shuffle = !st.music.shuffle; save(); renderMusic(); }; $('#hc-mu-loop').onclick = () => { st.music.loop = { all: 'one', one: 'off', off: 'all' }[st.music.loop] || 'all'; save(); renderMusic(); };
+$('#hc-museek').oninput = () => { const e = music.el; if (e && e.duration > 0 && Number.isFinite(e.duration)) e.currentTime = $('#hc-museek').value / 1000 * e.duration; };
+$('#hc-muadd').onclick = musicDialog;
+$('#hc-music .hc-dm').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [{ label: 'Add music…', fn: musicDialog }, { label: 'Empty the playlist', danger: true, disabled: !st.music.files.length, fn: () => { stopMusic(); st.music.files = []; st.music.i = 0; save(); renderMusic(); } }, 'sep', ...dockMenu('music')]); };
+function renderNotes() { const box = $('#hc-nlist'); if (!box) return; box.textContent = ''; if (!notices.length) box.append(el('p', { className: 'hc-empty', textContent: 'Nothing new.' })); notices.forEach(n => { const r = el('div', { className: 'hc-note2' }); r.append(el('small', { textContent: new Date(n.at).toLocaleTimeString() }), el('span', { textContent: n.t })); box.append(r); }); }
+$('#hc-notes .hc-dm').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); SMA_CTX.show(r.left, r.bottom + 2, [{ label: 'Clear', disabled: !notices.length, fn: () => { notices.length = 0; renderNotes(); } }, 'sep', ...dockMenu('notes')]); };
+for (const id of Object.keys(DOCKS)) chrome(id); renderMusic(); renderNotes();
 
 // ---------- menu bar ----------
 const MENUS = ['Settings', 'Scene Collection', 'Edit Source', 'View', 'Docks', 'Profile', 'Tools', 'Help'];
@@ -418,7 +492,7 @@ function menus(name) {
     { label: 'Remove', danger: true, disabled: st.cols.length < 2, fn: () => { if (!confirm(`Remove the collection "${c.name}"?`)) return; c.scenes.forEach(s => s.items.forEach(i => dropRuntime(i.id))); st.cols.splice(st.col, 1); st.col = 0; progId = null; save(); render(); } }];
   if (name === 'Edit Source') return it ? itemMenu(it) : [{ label: 'No source selected', disabled: true, fn: () => {} }, { label: 'Add a source…', fn: addDialog }];
   if (name === 'View') return [{ label: (st.chbar ? '✓ ' : '') + 'Channel bar', fn: () => { st.chbar = !st.chbar; save(); chbar(); } }, { label: (st.studio ? '✓ ' : '') + 'Studio mode', fn: toggleStudio }];
-  if (name === 'Docks') return ['scenes', 'sources', 'mixer'].map(k => ({ label: (st.docks[k] !== false ? '✓ ' : '') + ({ scenes: 'Scenes', sources: 'Sources', mixer: 'Audio Mixer' })[k], fn: () => { st.docks[k] = st.docks[k] === false; save(); layout(); } }));
+  if (name === 'Docks') return [...Object.keys(DOCKS).map(k => ({ label: (visible(k) ? '✓ ' : '') + DOCKS[k].title, fn: () => toggleDock(k) })), 'sep', { label: 'Reset the layout', fn: resetLayout }];
   if (name === 'Profile') return [...Object.keys(st.profiles).map(n => ({ label: 'Load: ' + n, fn: () => { Object.assign(st.set, st.profiles[n]); sizeCanvas(true); loop(); save(); render(); notify('Loaded the profile "' + n + '".'); } })), ...(Object.keys(st.profiles).length ? ['sep'] : []),
     { label: 'Save the current output settings as…', fn: profileSave }, ...Object.keys(st.profiles).map(n => ({ label: 'Delete: ' + n, danger: true, fn: () => { delete st.profiles[n]; save(); } }))];
   if (name === 'Tools') return [{ label: 'Import from HopCast…', fn: () => window.SMA_profile && SMA_profile.importHopcast() }, { label: 'Import a Sudo Make Art profile…', fn: () => window.SMA_profile && SMA_profile.importProfile() }, { label: 'Export my Sudo Make Art profile…', fn: () => window.SMA_profile && SMA_profile.exportProfile() }, 'sep', { label: 'Screenshot of my screen', fn: () => window.sma.tray.desktopShot() }, { label: 'Screenshot of one picture (pinpoint)', fn: pinpointShot }, { label: 'Screenshot of the stream preview', fn: streamShot }, 'sep', { label: 'Back up settings now', fn: backupNow }, { label: 'Restore settings from a backup…', fn: restoreDialog }, 'sep', { label: 'Stream key storage…', fn: keyInfo }];
@@ -490,19 +564,17 @@ function sidebar() {
   const bar = $('#hc-side'); bar.textContent = '';
   const btn = (icon, title, on, fn, badge) => { const b = el('button', { innerHTML: ICON[icon], title, className: 'hc-tool' + (on ? ' on' : '') }); b.setAttribute('aria-label', title); if (badge) b.append(el('i', { className: 'hc-badge2', textContent: String(badge) })); b.onclick = fn; bar.append(b); return b; };
   btn('studio', 'Studio mode: set up the next scene before it goes out', st.studio, toggleStudio);
-  btn('music', 'Music: play files from Sources into the mix', music.el && !music.el.paused, () => musicDialog());
+  btn('music', 'Music Playlist: show or hide the panel (plays files from Sources into the mix)', visible('music'), () => toggleDock('music'));
   btn('pen', 'Draw on the picture with all the Design tools (pens, shapes, text, styles, tables...). It shows on the stream as you draw', false, drawOnStream);
   if (window.sma.pinpoint) btn('camera', 'Sudo Take Screenshot: freeze the screen and point at a picture', false, pinpointShot);
-  bar.append(el('span', { className: 'hc-sp' })); btn('bell', 'Notifications', false, notifDialog, unread); btn('gear', 'Settings', false, () => settingsDialog('General')); bar.append(el('span', { className: 'hc-grow' }));
+  bar.append(el('span', { className: 'hc-sp' })); btn('bell', 'Notifications: show or hide the panel', visible('notes'), () => toggleDock('notes'), unread); btn('gear', 'Settings', false, () => settingsDialog('General')); bar.append(el('span', { className: 'hc-grow' }));
 }
-function notifDialog() { unread = 0; sidebar(); dlg({ title: 'Notifications', buttons: [{ label: 'OK', primary: true }], body: box => { if (!notices.length) para(box, ['Nothing new.']); notices.forEach(n => box.append(el('p', { className: 'hc-hint big', textContent: new Date(n.at).toLocaleTimeString() + '   ' + n.t }))); } }); }
-function musicDialog() {
-  dlg({ title: 'Music', buttons: [{ label: 'Close', primary: true }], wide: true, body: box => { const lib = window.SMA.getSources().filter(s => s.kind === 'audio'), g = el('div', { className: 'hc-col' });
-    box.append(el('p', { className: 'hc-hint', textContent: 'Pick sound files from your Sources library. They play one after another into the Audio Mixer (so into the stream and the recording).' }));
-    if (!lib.length) g.append(el('p', { className: 'hc-hint', textContent: 'No sound files in Sources yet.' })); lib.forEach(s => { g.append(check(s.name, st.music.files.includes(s.id), v => { st.music.files = v ? [...st.music.files, s.id] : st.music.files.filter(x => x !== s.id); save(); })); });
-    const bar = el('div', { className: 'hc-inl' }); const play = el('button', { textContent: music.el && !music.el.paused ? 'Stop' : 'Play', className: 'hc-mini' }); play.onclick = () => { if (music.el && !music.el.paused) stopMusic(); else playMusic(0); document.getElementById('hcdlg')?.remove(); }; const next = el('button', { textContent: 'Next', className: 'hc-mini' }); next.onclick = () => playMusic(st.music.i + 1); bar.append(play, next);
-    const add = el('button', { textContent: '+ Add sound files…', className: 'hc-mini' }); add.onclick = () => { const f = $('#file'); f.accept = 'audio/*'; f.multiple = true; f.value = ''; f.onchange = async () => { await window.SMA.addFiles([...f.files]); f.multiple = false; musicDialog(); }; f.click(); };
-    box.append(add, g, bar); } });
+function musicDialog() { // choose which sound files from Sources are in the playlist
+  dlg({ title: 'Add music', buttons: [{ label: 'Done', primary: true }], wide: true, body: box => { const lib = window.SMA.getSources().filter(s => s.kind === 'audio'), g = el('div', { className: 'hc-col' });
+    box.append(el('p', { className: 'hc-hint', textContent: 'Tick the sound files from your Sources library to put in the playlist. They play one after another into the Audio Mixer (so into the stream and the recording).' }));
+    if (!lib.length) g.append(el('p', { className: 'hc-hint', textContent: 'No sound files in Sources yet.' })); lib.forEach(s => { g.append(check(s.name, st.music.files.includes(s.id), v => { st.music.files = v ? [...st.music.files, s.id] : st.music.files.filter(x => x !== s.id); save(); renderMusic(); })); });
+    const add = el('button', { textContent: '+ Add sound files…', className: 'hc-mini' }); add.onclick = () => { const f = $('#file'); f.accept = 'audio/*'; f.multiple = true; f.value = ''; f.onchange = async () => { const before = new Set(window.SMA.getSources().map(s => s.id)); await window.SMA.addFiles([...f.files]); f.multiple = false; for (const s of window.SMA.getSources()) if (s.kind === 'audio' && !before.has(s.id) && !st.music.files.includes(s.id)) st.music.files.push(s.id); save(); renderMusic(); document.getElementById('hcdlg')?.remove(); musicDialog(); }; f.click(); };
+    box.append(add, g); } });
 }
 async function pinpointShot() {
   try { const r = await window.sma.pinpoint.start(); if (!r || !r.dataUrl) return; const blob = await (await fetch(r.dataUrl)).blob(), f = new File([blob], r.name || 'Screenshot.png', { type: 'image/png' }); await window.SMA.addFiles([f]);
