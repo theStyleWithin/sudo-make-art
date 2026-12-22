@@ -331,7 +331,7 @@
 </section>
 <section id="home">
   <div class="home-hero"><h1 id="h-quote">Let’s make some art</h1><div id="h-by"></div><button id="h-qset" class="h-qset" type="button" title="Home quote settings" aria-label="Home quote settings">⚙ Quotes</button><input id="h-search" placeholder="Search your projects"></div>
-  <div class="home-actions"><button id="h-new" class="pri">+ New design</button><button id="h-newvideo">+ New video</button><button id="h-hidden" title="Show the projects and assets you hid with the eye button">Hidden items</button><button id="h-open">Open a file…</button><button id="h-convert" hidden>Convert images</button><button id="h-vconvert" hidden>Convert videos</button><button id="h-atrim">Trim audio</button><button id="h-vtrim" hidden>Trim a video</button><button id="h-tstyle" title="Make stylish text (neon, 3D, chrome, comic…) for a design">Text styles</button><button id="h-steam" hidden>Add to Steam</button><button id="h-antisocial" hidden>Import to Anti-Social</button><button id="h-folder">Open projects folder</button></div>
+  <div class="home-actions"><button id="h-new" class="pri">+ New design</button><button id="h-newvideo">+ New video</button><button id="h-hidden" title="Show the projects and assets you hid with the eye button">Hidden items</button><button id="h-open">Open a file…</button><button id="h-convert" hidden>Convert images</button><button id="h-vconvert" hidden>Convert videos</button><button id="h-atrim">Trim audio</button><button id="h-vtrim" hidden>Trim a video</button><button id="h-fontmaker" title="Turn pictures of your letters into a real font file (.ttf)">Make a font</button><button id="h-tstyle" title="Make stylish text (neon, 3D, chrome, comic…) for a design">Text styles</button><button id="h-steam" hidden>Add to Steam</button><button id="h-antisocial" hidden>Import to Anti-Social</button><button id="h-folder">Open projects folder</button></div>
   <div class="home-bar"><h2>Recents</h2><select id="h-type"><option value="">All</option><option value="design">Designs</option><option value="video">Videos</option><option value="cad">3D models</option><option value="house">House plans</option><option value="pixel">Pixel art</option><option value="tiles">Tilesets</option><option value="music">Songs</option><option value="game">Games</option><option value="manga">Manga</option><option value="vn">Visual novels</option><option value="tcg">Card decks</option><option value="write">Documents</option><option value="avatar">Avatars</option><option value="chara">Character cards</option></select></div>
   <div id="h-grid"></div>
 </section>
@@ -571,6 +571,34 @@
     <div id="ie-stage"><canvas id="ie-canvas"></canvas></div>
   </div>
 </dialog>
+<dialog id="mkdlg">
+  <div class="dhead"><h2>Make a font</h2><div class="dact"><button id="mk-clear" title="Remove all pictures">Clear</button><button id="mk-close">Close</button></div></div>
+  <div id="mk-body">
+    <div id="mk-left">
+      <p class="hint">Give each letter a picture: draw them on paper and photograph or scan them, or draw them on a tablet. Click a square to pick one, drop a picture on it, or use “Add many” and name the files after the letter (<b>A.png</b>, <b>b.png</b>, <b>7.png</b>; or <b>upper_a.png</b> and <b>lower_a.png</b> on systems that treat A and a as the same name). Dark on light or light on dark both work. You do not need every letter to try it.</p>
+      <div id="mk-grid"></div>
+    </div>
+    <div id="mk-right">
+      <label>Font name <input id="mk-name" maxlength="40" spellcheck="false"></label>
+      <div class="mk-btns"><button id="mk-pickmany">Add many pictures…</button></div>
+      <input type="file" id="mk-file" accept="image/*" hidden>
+      <div id="mk-prev" spellcheck="false">Hello</div>
+      <label>Try some words <input id="mk-sample" value="Sphinx of black quartz, judge my vow 0123"></label>
+      <details open><summary>Adjust</summary>
+        <label>Pictures are <select id="mk-ink"><option value="auto">Detect automatically</option><option value="dark">Dark ink on light paper</option><option value="light">Light ink on dark</option></select></label>
+        <label>Boldness <span class="rv"><input type="range" id="mk-bold" min="30" max="70" step="1"><span id="mk-bold-v"></span></span></label>
+        <label>Smoothing <span class="rv"><input type="range" id="mk-smooth" min="0" max="5" step="1"><span id="mk-smooth-v"></span></span></label>
+        <label>Space between letters <span class="rv"><input type="range" id="mk-spacing" min="-60" max="200" step="5"><span id="mk-spacing-v"></span></span></label>
+        <label>Width of a space <span class="rv"><input type="range" id="mk-space" min="150" max="600" step="10"><span id="mk-space-v"></span></span></label>
+        <label>Sizing <select id="mk-mode" title="Fit: capitals tall, small letters short, tails below the line. Keep: your drawings stay the size you made them."><option value="fit">Fit each letter to its place</option><option value="keep">Keep my drawings the same size</option></select></label>
+        <label id="mk-base-row" hidden>Baseline, down the picture <span class="rv"><input type="range" id="mk-base" min="50" max="95" step="1"><span id="mk-base-v"></span>%</span></label>
+        <label class="chk"><input type="checkbox" id="mk-fill"> If a letter is missing, borrow it from the other case</label>
+      </details>
+      <div class="mk-btns"><button id="mk-save" class="pri" disabled>Save .ttf</button><button id="mk-add" disabled title="Keep it in your Sources so you can pick it in Text styles, Design and Sudo Write">Add to my fonts</button></div>
+      <p id="mk-stat" class="hint"></p>
+    </div>
+  </div>
+</dialog>
 <dialog id="tsdlg">
   <div class="dhead"><h2>Text styles</h2><div class="dact"><button id="ts-close">Close</button></div></div>
   <div id="ts-top"><textarea id="ts-text" rows="2" maxlength="120" spellcheck="false" placeholder="Type your words (up to 4 lines)">Hello</textarea>
@@ -622,6 +650,8 @@
 <script src="src/live.js"></script>
 <script src="src/profile.js"></script>
 <script src="src/textstyles.js"></script>
+<script src="src/fontbuild.js"></script>
+<script src="src/fontmaker.js"></script>
 <script src="src/steam.js"></script>
 <script src="src/antisocial.js"></script>
 <script src="src/resizer.js"></script>
