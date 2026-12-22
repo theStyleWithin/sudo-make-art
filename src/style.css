@@ -924,3 +924,4 @@ dialog.h-pick{background:var(--panel);color:var(--fg);border:1px solid var(--lin
 #mk-prev{min-height:120px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#111;font-size:36px;line-height:1.25;word-break:break-word;overflow:auto;max-height:240px}.mk-btns{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:820px){#mk-body{flex-direction:column;overflow:auto}#mk-left,#mk-right{flex:none;overflow:visible;border-left:0}#mk-right{border-top:1px solid var(--line)}}
 #mk-right .rv{display:flex;align-items:center;gap:8px}#mk-right .rv input{flex:1;min-width:0}#mk-right .rv span{min-width:30px;text-align:right;opacity:.7}
+#mk-ask{border:1px solid var(--acc);border-radius:10px;padding:10px 12px;background:#0003}#mk-ask p{margin:0 0 8px;font-size:13px}
