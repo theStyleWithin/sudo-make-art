@@ -3,11 +3,11 @@
 (function () {
   let menu = null;
   function close() { if (menu) { menu.remove(); menu = null; } }
-  function show(x, y, items) {
-    close(); menu = document.createElement('div'); menu.id = 'ctxmenu'; menu.setAttribute('role', 'menu');
+  function show(x, y, items, cls) {
+    close(); menu = document.createElement('div'); menu.id = 'ctxmenu'; menu.setAttribute('role', 'menu'); if (cls) menu.className = cls;
     items.forEach(it => {
       if (it === 'sep') { menu.append(Object.assign(document.createElement('hr'))); return; }
-      const b = document.createElement('button'); b.setAttribute('role', 'menuitem'); b.disabled = !!it.disabled; b.className = it.danger ? 'danger' : '';
+      const b = document.createElement('button'); b.setAttribute('role', 'menuitem'); b.disabled = !!it.disabled; b.className = (it.danger ? 'danger' : '') + (it.checked ? ' chk' : '');
       b.append(Object.assign(document.createElement('span'), { textContent: it.label }), Object.assign(document.createElement('kbd'), { textContent: it.hint || '' }));
       b.onclick = () => { close(); it.fn(); }; menu.append(b);
     });

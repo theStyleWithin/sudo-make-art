@@ -212,6 +212,108 @@ function buildTTF(glyphs, info) {
   return file;
 }
 
-const api = { trace, place, buildTTF, plan, marching, simplifyClosed, area };
+// ---------- 4. other font file types, all made from the same outlines ----------
+const te = new TextEncoder();
+const rd = (u8) => new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+function parseSfnt(u8) { const dv = rd(u8), n = dv.getUint16(4), order = [], t = {}; for (let i = 0; i < n; i++) { const o = 12 + i * 16, tag = String.fromCharCode(u8[o], u8[o + 1], u8[o + 2], u8[o + 3]); order.push(tag); t[tag] = u8.slice(dv.getUint32(o + 8), dv.getUint32(o + 8) + dv.getUint32(o + 12)); } return { version: dv.getUint32(0), order, t }; }
+function assemble(tables, version) { // tables: tag -> bytes (no padding). Writes the directory, pads, fixes the head checksum.
+  const tags = Object.keys(tables).sort(), nt = tags.length, lg = Math.floor(Math.log2(nt)), sr = 16 * (1 << lg), dir = new Out().u32(version).u16(nt).u16(sr).u16(lg).u16(nt * 16 - sr);
+  let off = 12 + nt * 16; const bodies = [], offs = {};
+  for (const t of tags) { const src = tables[t].slice(); if (t === 'head') src.fill(0, 8, 12); const padded = new Uint8Array((src.length + 3) & ~3); padded.set(src); offs[t] = off; bodies.push(padded); dir.tag(t).u32(checksum(padded)).u32(off).u32(src.length); off += padded.length; }
+  const file = new Uint8Array(off); file.set(Uint8Array.from(dir.b), 0); let o = 12 + nt * 16; for (const b of bodies) { file.set(b, o); o += b.length; }
+  const adj = (0xB1B0AFBA - checksum(file)) >>> 0, ho = offs['head'] + 8; file[ho] = adj >>> 24; file[ho + 1] = (adj >>> 16) & 255; file[ho + 2] = (adj >>> 8) & 255; file[ho + 3] = adj & 255; return file;
+}
+function prep(glyphs) { // the glyph list in the order every format uses (.notdef first, then by character)
+  const list = glyphs.slice().sort((a, b) => a.cp - b.cp).filter((g, i, a) => i === 0 || g.cp !== a[i - 1].cp);
+  return [{ cp: -1, adv: 600, contours: [[[80, 0], [80, 700], [520, 700], [520, 0]].reverse(), [[130, 50], [470, 50], [470, 650], [130, 650]]] }, ...list];
+}
+// --- OpenType with CFF outlines (.otf) ---
+function cffNum(v) { v = Math.round(v); if (v >= -107 && v <= 107) return [v + 139]; if (v >= 108 && v <= 1131) { v -= 108; return [247 + (v >> 8), v & 255]; } if (v >= -1131 && v <= -108) { v = -v - 108; return [251 + (v >> 8), v & 255]; } return [28, (v >> 8) & 255, v & 255]; }
+function charstring(g) {
+  const b = [...cffNum(g.adv)]; let px = 0, py = 0, first = true;
+  for (const c0 of g.contours.filter(c => c.length >= 3)) {
+    const c = c0.slice().reverse(); // PostScript outlines run the other way round to TrueType: outer shapes counter-clockwise
+    const dx = c[0][0] - px, dy = c[0][1] - py; b.push(...cffNum(dx), ...cffNum(dy), 21); px = c[0][0]; py = c[0][1]; first = false;
+    for (let i = 1; i < c.length; i += 24) { const part = c.slice(i, i + 24); for (const p of part) { b.push(...cffNum(p[0] - px), ...cffNum(p[1] - py)); px = p[0]; py = p[1]; } b.push(5); }
+  }
+  b.push(14); return b;
+}
+const cffIndex = items => { if (!items.length) return [0, 0]; const o = new Out(); o.u16(items.length).u8(4); let p = 1; o.u32(p); for (const it of items) { p += it.length; o.u32(p); } for (const it of items) o.b.push(...it); return o.b; };
+const dictInt = v => [29, (v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
+function buildOTF(glyphs, info) {
+  info = info || {}; const ttf = parseSfnt(buildTTF(glyphs, info)), all = prep(glyphs), T = ttf.t, family = (info.family || 'My Font').slice(0, 60), style = info.style || 'Regular';
+  const css = all.map(charstring), ps = (family + '-' + style).replace(/[^A-Za-z0-9-]/g, '').slice(0, 60) || 'Font-Regular';
+  const hv = rd(T.head), bb = [hv.getInt16(36), hv.getInt16(38), hv.getInt16(40), hv.getInt16(42)];
+  const header = [1, 0, 4, 4], nameIdx = cffIndex([[...te.encode(ps)]]), strIdx = cffIndex([]), gsubr = cffIndex([]);
+  const charset = [0]; for (let i = 1; i < all.length; i++) { const sid = all[i].cp - 31; charset.push((sid >> 8) & 255, sid & 255); } // glyph names are the standard ones for ASCII (SID = code - 31)
+  const csIdx = cffIndex(css), topLen = 4 * 5 + 1 + 5 + 1 + 5 + 1 + 5 + 5 + 1, topIdxLen = 2 + 1 + 8 + topLen; // FontBBox, charset, CharStrings, Private (size, offset)
+  const afterHdr = header.length + nameIdx.length, strOff = afterHdr + topIdxLen, charsetOff = strOff + strIdx.length + gsubr.length, csOff = charsetOff + charset.length, privOff = csOff + csIdx.length;
+  const top = []; bb.forEach(v => top.push(...dictInt(v & 0xffffffff))); top.push(5, ...dictInt(charsetOff), 15, ...dictInt(csOff), 17, ...dictInt(0), ...dictInt(privOff), 18);
+  const cff = Uint8Array.from([...header, ...nameIdx, ...cffIndex([top]), ...strIdx, ...gsubr, ...charset, ...csIdx]);
+  const maxp = new Out().u32(0x00005000).u16(all.length).b, head = T.head.slice(); head[51] = 0; // indexToLocFormat: short (unused)
+  const tables = { ...T, 'CFF ': cff, maxp: Uint8Array.from(maxp), head }; delete tables.glyf; delete tables.loca; return assemble(tables, 0x4F54544F);
+}
+// --- WOFF (zlib per table) and WOFF2 ---
+async function deflate(u8) { const cs = new CompressionStream('deflate'), w = cs.writable.getWriter(); w.write(u8); w.close(); return new Uint8Array(await new Response(cs.readable).arrayBuffer()); }
+async function toWOFF(sfnt) {
+  const s = parseSfnt(sfnt), tags = s.order.slice().sort(), n = tags.length, parts = []; let total = 12 + 16 * n, off = 44 + 20 * n; const dir = new Out();
+  const dv = rd(sfnt); const sum = {}; for (let i = 0; i < dv.getUint16(4); i++) { const o = 12 + i * 16; sum[String.fromCharCode(sfnt[o], sfnt[o + 1], sfnt[o + 2], sfnt[o + 3])] = dv.getUint32(o + 4); }
+  for (const t of tags) { const raw = s.t[t], z = await deflate(raw), use = z.length < raw.length ? z : raw; dir.tag(t).u32(off).u32(use.length).u32(raw.length).u32(sum[t]); parts.push(use); off += (use.length + 3) & ~3; total += (raw.length + 3) & ~3; }
+  const h = new Out().u32(0x774F4646).u32(s.version).u32(off).u16(n).u16(0).u32(total).u16(1).u16(0).u32(0).u32(0).u32(0).u32(0).u32(0);
+  const file = new Uint8Array(off); file.set(Uint8Array.from(h.b), 0); file.set(Uint8Array.from(dir.b), 44); let o = 44 + 20 * n; for (const p of parts) { file.set(p, o); o += (p.length + 3) & ~3; } return file;
+}
+const WOFF2_TAGS = ['cmap', 'head', 'hhea', 'hmtx', 'maxp', 'name', 'OS/2', 'post', 'cvt ', 'fpgm', 'glyf', 'loca', 'prep', 'CFF ', 'VORG', 'EBDT', 'EBLC', 'gasp', 'hdmx', 'kern', 'LTSH', 'PCLT', 'VDMX', 'vhea', 'vmtx', 'BASE', 'GDEF', 'GPOS', 'GSUB', 'EBSC', 'JSTF', 'MATH', 'CBDT', 'CBLC', 'COLR', 'CPAL', 'SVG ', 'sbix', 'acnt', 'avar', 'bdat', 'bloc', 'bsln', 'cvar', 'fdsc', 'feat', 'fmtx', 'fvar', 'gvar', 'hsty', 'just', 'lcar', 'mort', 'morx', 'opbd', 'prop', 'trak', 'Zapf', 'Silf', 'Glat', 'Gloc', 'Feat', 'Sill'];
+const base128 = v => { const out = []; do { out.unshift(v & 127); v = Math.floor(v / 128); } while (v > 0); return out.map((b, i) => i < out.length - 1 ? b | 128 : b); };
+function brotliStored(data) { // a valid Brotli stream that stores the bytes as they are (small gain, but every WOFF2 reader accepts it)
+  const out = []; let bits = 0, nb = 0; const put = (v, n) => { for (let i = 0; i < n; i++) { bits |= ((v >> i) & 1) << nb; if (++nb === 8) { out.push(bits); bits = 0; nb = 0; } } }, align = () => { if (nb) { out.push(bits); bits = 0; nb = 0; } };
+  put(0, 1); // window 16
+  for (let p = 0; p < data.length; p += 65536) { const chunk = data.subarray(p, p + 65536); put(0, 1); put(0, 2); put(chunk.length - 1, 16); put(1, 1); align(); for (const b of chunk) out.push(b); }
+  put(1, 1); put(1, 1); align(); return Uint8Array.from(out);
+}
+async function brotli(data) { try { const cs = new CompressionStream('brotli'), w = cs.writable.getWriter(); w.write(data); w.close(); return new Uint8Array(await new Response(cs.readable).arrayBuffer()); } catch (e) { return brotliStored(data); } }
+async function toWOFF2(sfnt) { // glyf and loca are stored untransformed (transform version 3), so no transformed length follows them
+
+  const s = parseSfnt(sfnt), tags = s.order.slice().sort(); const gi = tags.indexOf('glyf'); if (gi >= 0) { tags.splice(tags.indexOf('loca'), 1); tags.splice(gi + 1, 0, 'loca'); } // loca right after glyf
+  const dir = [], parts = []; let total = 12 + 16 * tags.length;
+  for (const t of tags) { const raw = s.t[t], k = WOFF2_TAGS.indexOf(t), nullT = t === 'glyf' || t === 'loca' ? 3 : 0; dir.push((k < 0 ? 63 : k) | (nullT << 6)); if (k < 0) dir.push(...te.encode(t)); dir.push(...base128(raw.length)); parts.push(raw); total += (raw.length + 3) & ~3; }
+  const joined = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { joined.set(p, o); o += p.length; }
+  const z = await brotli(joined), size = 48 + dir.length + z.length, padded = (size + 3) & ~3;
+  const h = new Out().u32(0x774F4632).u32(s.version).u32(padded).u16(tags.length).u16(0).u32(total).u32(z.length).u16(1).u16(0).u32(0).u32(0).u32(0).u32(0).u32(0);
+  const file = new Uint8Array(padded); file.set(Uint8Array.from(h.b), 0); file.set(Uint8Array.from(dir), 48); file.set(z, 48 + dir.length); return file;
+}
+// --- EOT (old Internet Explorer), SVG font, CSS ---
+function toEOT(ttf) {
+  const s = parseSfnt(ttf), os = rd(s.t['OS/2']), hd = rd(s.t.head), nm = rd(s.t.name), str = id => { const c = nm.getUint16(2), so = nm.getUint16(4); for (let i = 0; i < c; i++) { const o = 6 + i * 12; if (nm.getUint16(o) === 3 && nm.getUint16(o + 6) === id) { const len = nm.getUint16(o + 8), off = so + nm.getUint16(o + 10); return s.t.name.slice(off, off + len); } } return new Uint8Array(0); };
+  const o = new Out(), le16 = v => o.b.push(v & 255, (v >> 8) & 255), le32 = v => o.b.push(v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255);
+  le32(0); le32(ttf.length); le32(0x00020001); le32(0); for (let i = 0; i < 10; i++) o.b.push(s.t['OS/2'][32 + i]); o.b.push(1, 0); le32(os.getUint16(4)); le16(os.getUint16(8)); le16(0x504C);
+  for (let i = 0; i < 4; i++) le32(os.getUint32(42 + i * 4)); le32(os.getUint32(78)); le32(os.getUint32(82)); le32(hd.getUint32(8)); for (let i = 0; i < 4; i++) le32(0); le16(0);
+  const bytesOf = id => { const raw = str(id), out = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i += 2) { out[i] = raw[i + 1]; out[i + 1] = raw[i]; } return out; }; // the name table is big-endian, EOT is little-endian
+  for (const id of [1, 2, 5, 4]) { const t = bytesOf(id); le16(t.length); o.b.push(...t); le16(0); } le16(0); // family, style, version, full name, then an empty root string
+  const head = Uint8Array.from(o.b), file = new Uint8Array(head.length + ttf.length); file.set(head); file.set(ttf, head.length); new DataView(file.buffer).setUint32(0, file.length, true); return file;
+}
+const xml = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function buildSVGFont(glyphs, info) {
+  info = info || {}; const family = info.family || 'My Font', asc = info.ascender == null ? 800 : info.ascender, desc = info.descender == null ? -200 : info.descender, all = prep(glyphs);
+  const d = g => g.contours.filter(c => c.length >= 3).map(c => 'M' + c.map(p => p[0] + ' ' + p[1]).join('L') + 'Z').join('');
+  const body = all.slice(1).map(g => `<glyph unicode="${xml(String.fromCodePoint(g.cp))}" horiz-adv-x="${g.adv}" d="${d(g)}"/>`).join('\n');
+  return te.encode(`<?xml version="1.0" standalone="no"?>\n<svg xmlns="http://www.w3.org/2000/svg" version="1.1"><defs>\n<font id="${xml(family.replace(/\W+/g, '-'))}" horiz-adv-x="600">\n<font-face font-family="${xml(family)}" font-weight="400" font-style="normal" units-per-em="1000" ascent="${asc}" descent="${-desc}"/>\n<missing-glyph horiz-adv-x="600" d="${d(all[0])}"/>\n${body}\n</font></defs></svg>\n`);
+}
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+function buildCSS(family, files) { // files: { woff2, woff, ttf } bytes. A ready @font-face rule with the fonts inside it
+  const f = family.replace(/["\\]/g, ''); const src = [['woff2', 'font/woff2', 'woff2'], ['woff', 'font/woff', 'woff'], ['ttf', 'font/ttf', 'truetype']].filter(x => files[x[0]]).map(x => `url(data:${x[1]};base64,${b64(files[x[0]])}) format("${x[2]}")`).join(',\n       ');
+  return te.encode(`/* ${f}: made with Sudo Make Art */\n@font-face{\n  font-family:"${f}";\n  src:${src};\n  font-weight:400;\n  font-style:normal;\n  font-display:swap;\n}\n`);
+}
+// --- zip (stored, no compression) to hand over every format together ---
+const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = crcT[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(files) { // files: [{ name, data }]
+  const out = [], cen = []; let off = 0; const le16 = (a, v) => a.push(v & 255, (v >> 8) & 255), le32 = (a, v) => a.push(v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255);
+  for (const f of files) { const nm = te.encode(f.name), crc = crc32(f.data), h = []; le32(h, 0x04034b50); le16(h, 20); le16(h, 0x0800); le16(h, 0); le16(h, 0); le16(h, 0x21); le32(h, crc); le32(h, f.data.length); le32(h, f.data.length); le16(h, nm.length); le16(h, 0);
+    out.push(Uint8Array.from(h), nm, f.data); const c = []; le32(c, 0x02014b50); le16(c, 20); le16(c, 20); le16(c, 0x0800); le16(c, 0); le16(c, 0); le16(c, 0x21); le32(c, crc); le32(c, f.data.length); le32(c, f.data.length); le16(c, nm.length); le16(c, 0); le16(c, 0); le16(c, 0); le16(c, 0); le32(c, 0); le32(c, off); cen.push(Uint8Array.from(c), nm); off += h.length + nm.length + f.data.length; }
+  const cdLen = cen.reduce((a, p) => a + p.length, 0), e = []; le32(e, 0x06054b50); le16(e, 0); le16(e, 0); le16(e, files.length); le16(e, files.length); le32(e, cdLen); le32(e, off); le16(e, 0);
+  const all = [...out, ...cen, Uint8Array.from(e)], res = new Uint8Array(all.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of all) { res.set(p, o); o += p.length; } return res;
+}
+
+const api = { trace, place, buildTTF, buildOTF, toWOFF, toWOFF2, toEOT, buildSVGFont, buildCSS, zip, parseSfnt, plan, marching, simplifyClosed, area };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SMA_FONTBUILD = api;
 })(typeof window !== 'undefined' ? window : globalThis);

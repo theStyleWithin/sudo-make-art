@@ -83,8 +83,8 @@ async function many(files) {
 }
 
 // ---------- building ----------
-let timer = 0, serial = 0, bytes = null, famN = 0, face = null;
-const changed = () => { persist(); clearTimeout(timer); timer = setTimeout(rebuild, 260); };
+let timer = 0, serial = 0, bytes = null, built = null, famN = 0, face = null;
+const changed = () => { $('#mk-ask').hidden = true; persist(); clearTimeout(timer); timer = setTimeout(rebuild, 260); };
 const safeName = () => (st.name.replace(/[^\w \-]+/g, '').trim() || 'My Font').slice(0, 40);
 async function make() {
   const gl = []; for (const c of ALL) { if (!st.slots[c]) continue; const k = await inkOf(c); if (!k) continue; const s = st.s;
@@ -93,13 +93,13 @@ async function make() {
   const have = new Map(placed.map(p => [p.ch, p]));
   if (st.s.fill) for (const c of 'abcdefghijklmnopqrstuvwxyz') { const U = c.toUpperCase(); if (!have.has(c) && have.has(U)) placed.push({ ...have.get(U), ch: c, cp: c.codePointAt(0) }); else if (!have.has(U) && have.has(c)) placed.push({ ...have.get(c), ch: U, cp: U.codePointAt(0) }); }
   const drawn = placed.filter(p => p.contours.length).length; if (!drawn) return null;
-  return { bytes: FB.buildTTF(placed, { family: safeName(), style: 'Regular' }), drawn };
+  const info = { family: safeName(), style: 'Regular' }; return { bytes: FB.buildTTF(placed, info), drawn, placed, info };
 }
 async function rebuild() {
   const me = ++serial; const n = Object.keys(st.slots).length; let miss = [...GROUPS[0][1] + GROUPS[1][1]].filter(c => !st.slots[c]);
   try {
     const r = await make(); if (me !== serial) return;
-    for (const b of ['#mk-save', '#mk-add']) $(b).disabled = !r; bytes = r ? r.bytes : null;
+    for (const b of ['#mk-save', '#mk-add']) $(b).disabled = !r; bytes = r ? r.bytes : null; built = r;
     say(!n ? 'Pick a picture for each letter to begin. Even a few will do.' : n + ' of ' + ALL.length + ' drawn.' + (miss.length && miss.length < 52 ? ' Not drawn yet: ' + miss.slice(0, 20).join(' ') + (miss.length > 20 ? ' …' : '') : ''));
     if (!r) { $('#mk-prev').style.fontFamily = ''; return; }
     const fam = 'SMAMade' + (++famN), ff = new FontFace(fam, bytes.slice().buffer); await ff.load(); if (me !== serial) return;
@@ -119,9 +119,33 @@ $('#mk-name').oninput = () => { st.name = $('#mk-name').value.slice(0, 40); chan
 $('#mk-sample').oninput = () => { $('#mk-prev').textContent = $('#mk-sample').value || ' '; };
 $('#mk-pickmany').onclick = () => chooser(true, many);
 $('#mk-clear').onclick = () => { if (!Object.keys(st.slots).length || !confirm('Remove all the pictures from the font maker?')) return; st.slots = {}; cache.clear(); for (const c of ALL) paintTile(c); changed(); };
-$('#mk-save').onclick = async () => { if (!bytes) return; try { const name = safeName() + '.ttf'; await SMA.download(name, new Blob([bytes], { type: 'font/ttf' })); say('Saved ' + name + '. Install it like any font file, or use “Add to my fonts” to use it right here.'); } catch (e) { say(String(e.message || e)); } };
+const FORMATS = { ttf: ['.ttf', 'font/ttf'], otf: ['.otf', 'font/otf'], woff: ['.woff', 'font/woff'], woff2: ['.woff2', 'font/woff2'], eot: ['.eot', 'application/vnd.ms-fontobject'], svg: ['.svg', 'image/svg+xml'], css: ['.css', 'text/css'], zip: ['.zip', 'application/zip'] };
+async function exportAs(fmt) { // returns the bytes of one format
+  const { placed, info } = built, ttf = built.bytes;
+  switch (fmt) {
+    case 'ttf': return ttf; case 'otf': return FB.buildOTF(placed, info); case 'woff': return FB.toWOFF(ttf); case 'woff2': return FB.toWOFF2(ttf);
+    case 'eot': return FB.toEOT(ttf); case 'svg': return FB.buildSVGFont(placed, info); case 'css': return FB.buildCSS(info.family, { woff2: await FB.toWOFF2(ttf), woff: await FB.toWOFF(ttf), ttf });
+  }
+}
+$('#mk-save').onclick = async () => {
+  if (!built) return; const fmt = $('#mk-fmt').value, base = safeName();
+  try {
+    say('Making the file…');
+    if (fmt === 'zip') { const files = []; for (const f of ['ttf', 'otf', 'woff2', 'woff', 'eot', 'svg', 'css']) files.push({ name: base + FORMATS[f][0], data: await exportAs(f) }); const data = FB.zip(files); await SMA.download(base + '.zip', new Blob([data], { type: FORMATS.zip[1] })); say('Saved ' + base + '.zip with ' + files.length + ' font files.'); askDelete(); return; }
+    const data = await exportAs(fmt), name = base + FORMATS[fmt][0]; await SMA.download(name, new Blob([data], { type: FORMATS[fmt][1] })); say('Saved ' + name + '.'); askDelete();
+  } catch (e) { say('Could not save: ' + (e && e.message || e)); }
+};
 $('#mk-add').onclick = async () => {
-  if (!bytes) return; try { await SMA.addFiles([new File([bytes], safeName() + '.ttf', { type: 'font/ttf' })]); say('Added “' + safeName() + '” to your fonts. Pick it in Text styles, Design text or Sudo Write.'); } catch (e) { say(String(e.message || e)); } };
+  if (!bytes) return; try { await SMA.addFiles([new File([bytes], safeName() + '.ttf', { type: 'font/ttf' })]); say('Added “' + safeName() + '” to your fonts. Pick it in Text styles, Design text or Sudo Write.'); askDelete(); } catch (e) { say(String(e.message || e)); } };
+// once the font is saved, offer to clear the letter pictures (they are only kept so you can keep editing the font)
+const NOASK = 'sma-fontmaker-noask';
+function askDelete() {
+  const n = Object.keys(st.slots).length; let never = false; try { never = localStorage.getItem(NOASK) === '1'; } catch (e) { /* ask */ }
+  if (!n || never) return; $('#mk-ask-t').textContent = 'Your font is ready. Do you want to delete the ' + n + ' letter picture' + (n === 1 ? '' : 's') + ' from the font maker? (The font file you saved stays. Without the pictures you cannot change the font here later.)'; $('#mk-ask-never').checked = false; $('#mk-ask').hidden = false; $('#mk-ask').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+const closeAsk = () => { try { if ($('#mk-ask-never').checked) localStorage.setItem(NOASK, '1'); } catch (e) { /* ignore */ } $('#mk-ask').hidden = true; };
+$('#mk-ask-no').onclick = closeAsk;
+$('#mk-ask-yes').onclick = () => { closeAsk(); const n = Object.keys(st.slots).length; st.slots = {}; cache.clear(); for (const c of ALL) paintTile(c); changed(); setTimeout(() => say('Deleted ' + n + ' picture' + (n === 1 ? '' : 's') + '. Your saved font files are not touched.'), 450); };
 $('#mk-close').onclick = () => dlg.close();
 dlg.addEventListener('close', () => cache.clear()); // the traced-ink copies are big; they are rebuilt when it opens again
 $('#mk-grid').addEventListener('dragover', e => e.preventDefault());
