@@ -123,6 +123,7 @@ $('#mk-save').onclick = async () => { if (!bytes) return; try { const name = saf
 $('#mk-add').onclick = async () => {
   if (!bytes) return; try { await SMA.addFiles([new File([bytes], safeName() + '.ttf', { type: 'font/ttf' })]); say('Added “' + safeName() + '” to your fonts. Pick it in Text styles, Design text or Sudo Write.'); } catch (e) { say(String(e.message || e)); } };
 $('#mk-close').onclick = () => dlg.close();
+dlg.addEventListener('close', () => cache.clear()); // the traced-ink copies are big; they are rebuilt when it opens again
 $('#mk-grid').addEventListener('dragover', e => e.preventDefault());
 $('#mk-grid').addEventListener('drop', e => { e.preventDefault(); const files = [...e.dataTransfer.files].filter(f => f.type.startsWith('image/')); if (files.length) many(files); });
 function open() { if (!tiles.size) drawGrid(); sync(); $('#mk-prev').textContent = $('#mk-sample').value || ' '; if (!dlg.open) dlg.showModal(); rebuild(); }

@@ -41,6 +41,7 @@ const nameBox = $('#docname');
 nameBox.oninput = () => { api(mode()).setName(nameBox.value || 'Untitled'); document.dispatchEvent(new Event('sma-edit')); };
 document.addEventListener('sma-mode', async ev => {
   if (ev.detail === 'home') { if (timer) await saveNow(); await render(); return; }
+  if (hv) setHv(false); // the hidden view does not wait for you when you come back
   if (ev.detail === 'house' || ev.detail === 'cad' || ev.detail === 'convert' || ev.detail === 'vconvert' || ev.detail === 'vtrim' || ev.detail === 'atrim' || ev.detail === 'live' || ev.detail === 'pixels' || ev.detail === 'tiles' || ev.detail === 'music' || ev.detail === 'games' || ev.detail === 'manga' || ev.detail === 'vn' || ev.detail === 'tcg' || ev.detail === 'write' || ev.detail === 'avatar' || ev.detail === 'vtuber' || ev.detail === 'chara') return;
   nameBox.value = api(ev.detail).getName();
 });
@@ -118,7 +119,7 @@ function moveItems(kind, id) {
   if (back) { const to = F().valid(back.from) || null; out.push({ label: 'Back', hint: '→ ' + placeName(to), fn: () => { F().moves.drop(kind, id); doMove(kind, id, to, true); } }); }
   const up = here ? (F().valid((F().of(here) || {}).parent) || null) : null;
   out.push({ label: 'Move up', hint: here ? '→ ' + placeName(up) : '', disabled: !here, fn: () => doMove(kind, id, up) });
-  out.push({ label: 'Move to…', fn: () => pickFolder(kind, id) });
+  out.push({ label: 'Move down…', hint: 'pick a folder', fn: () => pickFolder(kind, id) });
   return out;
 }
 function pickFolder(kind, id) {
@@ -167,8 +168,10 @@ function renderAssets() {
     else { n = Object.assign(document.createElement('b'), { textContent: f.name }); n.ondblclick = ev => { ev.stopPropagation(); arenaming = f.id; renderAssets(); }; }
     const m = Object.assign(document.createElement('small'), { textContent: 'Folder · ' + count + (count === 1 ? ' item' : ' items') });
     const r = Object.assign(document.createElement('button'), { className: 'x r', textContent: '✎', title: 'Rename folder' }); r.onclick = ev => { ev.stopPropagation(); arenaming = f.id; renderAssets(); };
-    const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '🗑', title: 'Delete folder (its contents move up; nothing in it is deleted)' }); x.onclick = ev => { ev.stopPropagation(); for (const i of items) if (i.type === 'write' && docFolder(i.id) === f.id) { if (f.parent) docMap[i.id] = f.parent; else delete docMap[i.id]; } saveDocs(); F().remove(f.id); };
-    const delF = () => { for (const i of items) if (i.type === 'write' && docFolder(i.id) === f.id) { if (f.parent) docMap[i.id] = f.parent; else delete docMap[i.id]; } saveDocs(); hid.delete('f:' + f.id); saveHid(); F().remove(f.id); };
+    const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '🗑', title: 'Delete folder (its contents move up; nothing in it is deleted)' }); x.onclick = ev => { ev.stopPropagation(); delF(); };
+    const delF = () => { if (hid.has('f:' + f.id) || ancHid(f.id)) { // what was hidden inside stays hidden when the folder goes
+      all.forEach(s => { if (F().valid(s.folder) === f.id) hid.add('s:' + s.id); }); allF.forEach(g => { if ((F().valid(g.parent) || null) === f.id) hid.add('f:' + g.id); }); items.forEach(i => { if (i.type === 'write' && docFolder(i.id) === f.id) hid.add('p:' + i.id); }); }
+    for (const i of items) if (i.type === 'write' && docFolder(i.id) === f.id) { if (f.parent) docMap[i.id] = f.parent; else delete docMap[i.id]; } saveDocs(); hid.delete('f:' + f.id); saveHid(); F().remove(f.id); };
     cardMenu(c, () => [{ label: 'Open folder', fn: () => { acur = f.id; renderAssets(); } }, { label: 'Rename', fn: () => { arenaming = f.id; renderAssets(); } }, { label: hv ? 'Show again' : 'Hide', hint: '👁', fn: () => toggleHide('f:' + f.id) }, 'sep', ...moveItems('f', f.id), 'sep', { label: 'Delete folder', hint: '🗑', danger: true, fn: delF }]);
     const ey = (hv && acur) ? null : eyeBtn('f:' + f.id);
     c.onclick = () => { if (arenaming !== f.id) { acur = f.id; renderAssets(); } }; adrop(c, f.id); c.append(t, n, m, r, ...(ey ? [ey] : []), x); agrid.append(c);
