@@ -17,6 +17,9 @@ const VIEWS = [
   { key: 'vconvert', root: '#vconvertview', mode: 'vconvert-mode', center: '#vc-list', flat: ['.cv-main', '#vc-drop'], panels: [
     { id: 'bar', el: '#vc-drop .cv-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Buttons' }, { id: 'opts', el: '#vc-opts', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Options', w: 310 },
     { id: 'foot', el: '#cv-foot', zone: 'bottom', allow: ALL, kind: 'bar', name: 'Progress and Convert' }] },
+  { key: 'tcg', root: '#tcgview', mode: 'tcg-mode', center: '#tg-center', flat: ['#tg-main'], panels: [
+    { id: 'bar', el: '#tg-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Deck bar' }, { id: 'cards', el: '#tg-left', zone: 'left', allow: ['left', 'right'], kind: 'side', name: 'Cards', w: 260 },
+    { id: 'edit', el: '#tg-right', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Card, template and deck', w: 340 }] },
   { key: 'vtrim', root: '#vtrimview', mode: 'vtrim-mode', center: '#vtr-stage', flat: ['#vt-main'], pad: true, group: { host: '#vt-main', keep: '#vtr-stage', id: 'vt-ctlgroup' }, panels: [
     { id: 'bar', el: '#vt-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Open bar' }, { id: 'ctl', el: '#vt-ctlgroup', zone: 'bottom', allow: ALL, kind: 'group', name: 'Clip controls', w: 340 },
     { id: 'foot', el: '#vtr-foot', zone: 'bottom2', allow: ALL, kind: 'bar', name: 'Trim and progress' }] },
