@@ -25,7 +25,7 @@ function get() {
   return o;
 }
 let S = get();
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* not remembered */ } paint(); };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* not remembered */ } paint(); repaintPanels(); };
 
 // ---- colour maths (hex <-> hsl) ----
 const toHsl = hex => { const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
@@ -59,6 +59,29 @@ function css() {
 }
 function paint() { let st = document.getElementById('sma-look-css'); if (!st) { st = document.createElement('style'); st.id = 'sma-look-css'; document.head.append(st); } st.textContent = css(); }
 async function boot() { if (S.pic && window.sma && window.sma.linked) { try { const st = await window.sma.linked.link('lookbg', S.pic.path); if (!st) { S.pic = null; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } } } catch (e) { /* ignore */ } } paint(); }
+// ---- a colour for one single panel (right-click a panel's hand tab > Colour of this panel) ----
+const PK = 'sma-panelcolors'; let PC = {};
+try { const j = JSON.parse(localStorage.getItem(PK) || '{}') || {}; for (const k in j) if (HEX.test(j[k])) PC[k] = j[k]; } catch (e) { /* none */ }
+const reg = new Map(); // panel key -> its element
+const lum = hex => { const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+function paintPanel(node, key) {
+  const names = ['--panel', '--line', '--btn', '--hov', '--well', '--fg', 'color']; names.forEach(n => node.style.removeProperty(n)); const c = PC[key]; if (!c) return;
+  const light = lum(c) > 0.55, k = light ? -1 : 1;
+  node.style.setProperty('--panel', S.see > 0 ? `color-mix(in srgb, ${c} ${100 - S.see}%, transparent)` : c); node.style.setProperty('--line', shiftL(c, 9 * k)); node.style.setProperty('--btn', shiftL(c, 5 * k)); node.style.setProperty('--hov', shiftL(c, 3 * k)); node.style.setProperty('--well', shiftL(c, -5 * k));
+  if (light) { node.style.setProperty('--fg', '#1b1c22'); node.style.setProperty('color', '#1b1c22'); }
+}
+function repaintPanels() { reg.forEach((node, key) => paintPanel(node, key)); }
+function setPanel(key, c) { if (c) PC[key] = c; else delete PC[key]; try { Object.keys(PC).length ? localStorage.setItem(PK, JSON.stringify(PC)) : localStorage.removeItem(PK); } catch (e) { /* not remembered */ } const n = reg.get(key); if (n) paintPanel(n, key); }
+function choosePanel(key) {
+  const n = reg.get(key), cur = PC[key] || (n ? (c => { const m = /^rgb\((\d+), (\d+), (\d+)/.exec(c); return m ? '#' + [m[1], m[2], m[3]].map(x => (+x).toString(16).padStart(2, '0')).join('') : DEF.panel; })(getComputedStyle(n).backgroundColor) : DEF.panel);
+  const i = Object.assign(document.createElement('input'), { type: 'color', value: HEX.test(cur) ? cur : DEF.panel }); i.style.cssText = 'position:fixed;left:50%;top:40%;width:2px;height:2px;opacity:0;border:0;padding:0';
+  document.body.append(i); i.oninput = () => setPanel(key, i.value); i.onchange = () => { setPanel(key, i.value); i.remove(); }; i.onblur = () => setTimeout(() => i.remove(), 300); try { i.showPicker(); } catch (e) { i.click(); }
+}
+window.SMA_PANELCOLOR = {
+  register(node, key) { if (!node) return; reg.set(key, node); paintPanel(node, key); },
+  items: key => [{ label: 'Colour of this panel…', hint: '🎨', fn: () => choosePanel(key) }, ...(PC[key] ? [{ label: 'Use the theme colour for this panel', fn: () => setPanel(key, null) }] : [])],
+  set: setPanel, resetAll: () => { PC = {}; try { localStorage.removeItem(PK); } catch (e) { /* ignore */ } repaintPanels(); }, any: () => Object.keys(PC).length > 0,
+};
 paint(); boot();
 
 // ---- the settings tab ----
@@ -85,8 +108,10 @@ function render(body) {
     el('label', { class: 'lk-chk' }, el('input', { type: 'checkbox', checked: S.perApp, onchange: e => { S.perApp = e.target.checked; save(); drawApps(); } }), el('span', {}, 'Give each app (Design, Video, Manga, Music...) its own colour')), apps,
     el('h3', { class: 'q-h' }, 'Background style'), glow,
     el('h3', { class: 'q-h' }, 'See-through panels'), el('label', { class: 'lk-sl' }, 'How much of the background shows through the bars and side panels ', el('input', { type: 'range', min: 0, max: 35, value: S.see, oninput: e => { S.see = +e.target.value; save(); } })),
+    el('h3', { class: 'q-h' }, 'One colour per panel'), el('p', { class: 'set-note' }, 'Right-click the little hand tab on any side panel or bar and choose Colour of this panel. Every panel can have its own colour, even in the same app.'),
+    el('button', { type: 'button', onclick: () => window.SMA_PANELCOLOR.resetAll() }, 'Put every panel back to the theme colour'),
     el('h3', { class: 'q-h' }, 'Background picture'), picBox, el('p', { class: 'set-note' }, ''),
-    el('button', { type: 'button', onclick: () => { if (window.sma && window.sma.linked) window.sma.linked.unlink('lookbg'); S = blank(); save(); drawAll(); } }, 'Put the original look back'));
+    el('button', { type: 'button', onclick: () => { if (window.sma && window.sma.linked) window.sma.linked.unlink('lookbg'); S = blank(); save(); window.SMA_PANELCOLOR.resetAll(); drawAll(); } }, 'Put the original look back'));
   drawAll();
 }
 (window.SMA_SETTINGS_TABS = window.SMA_SETTINGS_TABS || []).push({ id: 'look', label: 'Look', render });

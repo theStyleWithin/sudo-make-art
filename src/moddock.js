@@ -136,7 +136,8 @@ ready.forEach(V => V.P.forEach(p => {
   p.node.addEventListener('pointerdown', ev => { if (ev.target.closest(INTERACTIVE) && ev.target !== p.node) return; arm(ev, false); });
   p.grip.addEventListener('contextmenu', ev => { ev.preventDefault(); if (!window.SMA_CTX) return; SMA_CTX.show(ev.clientX, ev.clientY, [
     { label: 'Put every panel back where it started', fn: () => { V.P.forEach(q => { V.z[q.id] = q.zone; }); V.size = {}; save(V); apply(V); } },
-    { label: 'Put this panel\'s size back', fn: () => { delete V.size[p.id]; save(V); apply(V); } }]); });
+    { label: 'Put this panel\'s size back', fn: () => { delete V.size[p.id]; save(V); apply(V); } }, 'sep', ...(window.SMA_PANELCOLOR ? SMA_PANELCOLOR.items(V.key + ':' + p.id) : [])]); });
+  if (window.SMA_PANELCOLOR) SMA_PANELCOLOR.register(p.node, V.key + ':' + p.id);
 }));
 sync();
 })();
