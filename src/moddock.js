@@ -58,14 +58,11 @@ function apply(V) {
 function sync() { const on = wide(); ready.forEach(V => { const act = on && document.body.classList.contains(V.mode); if (act !== V.rootEl.classList.contains('md-on')) { V.rootEl.classList.toggle('md-on', act); if (act) apply(V); else V.P.forEach(p => { ['width', 'height', 'gridArea'].forEach(k => { p.node.style[k] = ''; }); }); } }); }
 new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] }); window.addEventListener('resize', sync);
 
-// ---------- stretching ----------
-ready.forEach(V => V.P.forEach(p => { let drag = null;
-  p.edge.addEventListener('pointerdown', ev => { if (ev.button) return; const r = p.node.getBoundingClientRect(); drag = { z: baseZone(V.z[p.id]), x: ev.clientX, y: ev.clientY, w: r.width, h: r.height }; p.edge.setPointerCapture(ev.pointerId); document.body.classList.add('dd-stretch'); ev.preventDefault(); });
-  p.edge.addEventListener('pointermove', ev => { if (!drag) return; const z = drag.z, v = vert(z); let n = v ? drag.w + (z === 'left' ? ev.clientX - drag.x : drag.x - ev.clientX) : drag.h + (z === 'top' ? ev.clientY - drag.y : drag.y - ev.clientY);
-    n = Math.round(Math.max(v ? 150 : 34, Math.min((v ? innerWidth : innerHeight) * 0.6, n))); (V.size[p.id] = V.size[p.id] || {})[v ? 'v' : 'h'] = n; if (v) p.node.style.width = n + 'px'; else p.node.style.height = n + 'px'; });
-  const end = ev => { if (!drag) return; drag = null; document.body.classList.remove('dd-stretch'); try { p.edge.releasePointerCapture(ev.pointerId); } catch (e) { /* released */ } save(V); window.dispatchEvent(new Event('resize')); };
-  p.edge.addEventListener('pointerup', end); p.edge.addEventListener('pointercancel', end);
-  p.edge.addEventListener('dblclick', () => { const v = vert(baseZone(V.z[p.id])); if (V.size[p.id]) delete V.size[p.id][v ? 'v' : 'h']; save(V); apply(V); }); }));
+// ---------- stretching ---------- (same drawer feel as Design: see SMA_DRAWER in designdock.js)
+ready.forEach(V => V.P.forEach(p => SMA_DRAWER.bind(p.edge, { node: p.node, zone: () => baseZone(V.z[p.id]), min: v => v ? 150 : 34, max: v => (v ? innerWidth : innerHeight) * 0.6,
+  set: n => { if (vert(baseZone(V.z[p.id]))) p.node.style.width = n + 'px'; else p.node.style.height = n + 'px'; },
+  done: n => { const v = vert(baseZone(V.z[p.id])); (V.size[p.id] = V.size[p.id] || {})[v ? 'v' : 'h'] = n; save(V); },
+  reset: () => { const v = vert(baseZone(V.z[p.id])); if (V.size[p.id]) delete V.size[p.id][v ? 'v' : 'h']; save(V); apply(V); } })));
 
 // ---------- moving and swapping ----------
 const drops = document.createElement('div'); drops.id = 'md-drops'; drops.hidden = true; document.body.append(drops);

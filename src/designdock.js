@@ -44,16 +44,29 @@ const sync = () => { const on = wide() && inDesign(); if (document.body.classLis
 new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] }); window.addEventListener('resize', sync);
 
 // ---------- stretching ----------
-for (const id of Object.keys(dock)) {
-  const w = dock[id], edge = w.querySelector('.dd-edge'); let drag = null;
-  edge.addEventListener('pointerdown', ev => { if (ev.button) return; const z = zoneOf(id), r = w.getBoundingClientRect(); drag = { z, x: ev.clientX, y: ev.clientY, w: r.width, h: r.height }; edge.setPointerCapture(ev.pointerId); document.body.classList.add('dd-stretch'); ev.preventDefault(); });
-  edge.addEventListener('pointermove', ev => { if (!drag) return; const z = drag.z, v = vert(z);
-    let n = v ? drag.w + (z === 'left' ? ev.clientX - drag.x : drag.x - ev.clientX) : drag.h + (z === 'top' ? ev.clientY - drag.y : drag.y - ev.clientY);
-    const max = (v ? window.innerWidth : window.innerHeight) * 0.6; n = Math.round(Math.max(v ? MINV[id] : MINH[id], Math.min(max, n)));
-    (S.size[id] = S.size[id] || {})[v ? 'v' : 'h'] = n; if (v) w.style.width = n + 'px'; else w.style.height = n + 'px'; });
-  const end = ev => { if (!drag) return; drag = null; document.body.classList.remove('dd-stretch'); try { edge.releasePointerCapture(ev.pointerId); } catch (e) { /* already released */ } save(); window.dispatchEvent(new Event('resize')); };
+// One "drawer" feel for every panel in every mode (also used by src/moddock.js): the panel follows the mouse exactly, the rest of the window re-fits
+// on every frame while you pull (not only when you let go), it pulls back with a little elastic resistance past its limits, and eases home on release.
+window.SMA_DRAWER = { bind(edge, o) { let d = null, raf = 0, val = 0;
+  const flush = () => { raf = 0; if (!d) return; o.set(val); window.dispatchEvent(new Event('resize')); };
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  const rubber = x => 28 * (1 - Math.exp(-x / 70)); // a little give at the ends, never far
+  edge.addEventListener('pointerdown', ev => { if (ev.button) return; const z = o.zone(), v = z === 'left' || z === 'right', r = o.node.getBoundingClientRect();
+    d = { v, sign: (z === 'left' || z === 'top') ? 1 : -1, x: ev.clientX, y: ev.clientY, size: v ? r.width : r.height, lo: o.min(v), hi: o.max(v), raw: 0 }; d.raw = d.size; val = d.size;
+    edge.setPointerCapture(ev.pointerId); document.body.classList.add('dd-stretch'); document.body.style.cursor = v ? 'col-resize' : 'row-resize'; o.node.classList.remove('dd-ease'); ev.preventDefault(); });
+  edge.addEventListener('pointermove', ev => { if (!d) return; const dx = d.v ? ev.clientX - d.x : ev.clientY - d.y; d.raw = d.size + d.sign * dx;
+    val = d.raw < d.lo ? d.lo - rubber(d.lo - d.raw) : d.raw > d.hi ? d.hi + rubber(d.raw - d.hi) : d.raw; if (!raf) raf = requestAnimationFrame(flush); });
+  const end = ev => { if (!d) return; const f = clamp(d.raw, d.lo, d.hi), over = Math.abs(f - val) > 0.5; d = null; if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    document.body.classList.remove('dd-stretch'); document.body.style.cursor = ''; try { edge.releasePointerCapture(ev.pointerId); } catch (e) { /* already released */ }
+    const fin = Math.round(f); if (over) { o.node.classList.add('dd-ease'); setTimeout(() => { o.node.classList.remove('dd-ease'); window.dispatchEvent(new Event('resize')); }, 240); }
+    o.set(fin); o.done(fin); window.dispatchEvent(new Event('resize')); };
   edge.addEventListener('pointerup', end); edge.addEventListener('pointercancel', end);
-  edge.addEventListener('dblclick', () => { const v = vert(zoneOf(id)); if (S.size[id]) delete S.size[id][v ? 'v' : 'h']; save(); apply(); });
+  edge.addEventListener('dblclick', () => { o.node.classList.add('dd-ease'); o.reset(); const t0 = performance.now(), tick = () => { window.dispatchEvent(new Event('resize')); if (performance.now() - t0 < 260) requestAnimationFrame(tick); else o.node.classList.remove('dd-ease'); }; tick(); }); } };
+for (const id of Object.keys(dock)) {
+  const w = dock[id], edge = w.querySelector('.dd-edge');
+  SMA_DRAWER.bind(edge, { node: w, zone: () => zoneOf(id), min: v => v ? MINV[id] : MINH[id], max: v => (v ? window.innerWidth : window.innerHeight) * 0.6,
+    set: n => { if (vert(zoneOf(id))) w.style.width = n + 'px'; else w.style.height = n + 'px'; },
+    done: n => { const v = vert(zoneOf(id)); (S.size[id] = S.size[id] || {})[v ? 'v' : 'h'] = n; save(); },
+    reset: () => { const v = vert(zoneOf(id)); if (S.size[id]) delete S.size[id][v ? 'v' : 'h']; save(); apply(); } });
 }
 
 // ---------- swapping ----------
