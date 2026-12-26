@@ -1184,3 +1184,12 @@ body:not(.home-mode) #hd-pins{display:none!important}
   body.hd-drag #hd-pins button:not(.hd-lifted){box-shadow:0 0 0 6px #8b5cf626,0 0 0 8px #8b5cf655}
   body.hd-drag .modes{outline:2px dashed var(--acc);outline-offset:3px;background:#8b5cf614;border-radius:10px}
 }
+
+/* pop-out panels: hold the grab tab, the panel lifts like a puzzle piece and follows the mouse */
+.pop-hole{border:2px dashed #8b5cf688;border-radius:10px;background:repeating-linear-gradient(135deg,#8b5cf61a 0 8px,#8b5cf60a 8px 16px);box-sizing:border-box}
+.pop-lifted{box-shadow:0 18px 44px #000b,0 0 0 2px var(--acc);border-radius:10px;opacity:.97;will-change:transform;cursor:grabbing}.pop-lifted.pop-in{transition:transform .16s cubic-bezier(.2,.9,.3,1.3)}
+.pop-hidden{visibility:hidden!important}
+#pop-targets{position:fixed;inset:0;z-index:250;pointer-events:none}
+.pop-target{position:absolute;box-sizing:border-box;border:2px dashed #8b5cf6aa;border-radius:10px;background:#8b5cf614;transition:background .1s,border-color .1s}
+#pop-hint{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);padding:8px 16px;border-radius:20px;background:#1d1f27ee;border:1px solid var(--line);color:#fff;font-weight:700;font-size:14px;box-shadow:0 6px 20px #0008;z-index:2}#pop-hint.on{background:var(--acc);border-color:var(--acc)}#pop-hint.no{background:#7a2b2b;border-color:#a44}
+.pop-target.on{background:#8b5cf655;border:3px solid var(--acc)}.pop-target.no{opacity:.4;border-color:#fff3;background:#0004}

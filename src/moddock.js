@@ -73,18 +73,21 @@ const zoneAt = (x, y) => { const W = innerWidth, H = innerHeight; if (y < H * 0.
 const slotsIn = (V, bz) => V.P.filter(q => baseZone(V.z[q.id]) === bz);
 function canGo(V, p, bz) { return p.allow.includes(bz); }
 function startDrag(V, p, ev0) {
-  const from = V.z[p.id], fb = baseZone(from); document.body.classList.add('dd-dragging'); drops.hidden = false; drops.textContent = ''; const boxes = {};
-  ALL.forEach(z => { const d = document.createElement('div'); d.className = 'dd-drop dd-d-' + z; const at = slotsIn(V, z), ok = canGo(V, p, z) || z === fb; d.textContent = z === fb ? 'Stay here' : !ok ? 'Not here' : at.length ? 'Swap with ' + at.map(q => q.name).join(' / ') : 'Move here'; d.classList.toggle('md-no', !ok); boxes[z] = d; drops.append(d); });
-  let over = null; const mv = ev => { const z = zoneAt(ev.clientX, ev.clientY); if (z !== over) { over = z; ALL.forEach(k => boxes[k].classList.toggle('on', k === z && !boxes[k].classList.contains('md-no'))); } };
-  const finish = ev => { window.removeEventListener('pointermove', mv, true); window.removeEventListener('pointerup', finish, true); window.removeEventListener('pointercancel', finish, true); window.removeEventListener('keydown', esc, true);
-    drops.hidden = true; document.body.classList.remove('dd-dragging'); const z = ev && ev.type === 'pointerup' ? zoneAt(ev.clientX, ev.clientY) : null;
-    if (z && z !== fb && canGo(V, p, z)) { const at = slotsIn(V, z); if (z === 'bottom' || !at.length) { // the bottom takes two panels: the new one goes to the free slot (or swaps if both are full)
-        const slot = z === 'bottom' ? (at.some(q => V.z[q.id] === 'bottom') ? 'bottom2' : 'bottom') : z, other = at.find(q => V.z[q.id] === slot);
-        if (other) { if (canGo(V, other, fb)) { V.z[other.id] = from; V.z[p.id] = slot; } else return; } else V.z[p.id] = slot; }
-      else { const q = at[0]; if (!canGo(V, q, fb)) return; V.z[q.id] = from; V.z[p.id] = z; }
-      save(V); apply(V); } };
-  const esc = e => { if (e.key === 'Escape') finish({ type: 'cancel' }); };
-  window.addEventListener('pointermove', mv, true); window.addEventListener('pointerup', finish, true); window.addEventListener('pointercancel', finish, true); window.addEventListener('keydown', esc, true); mv(ev0);
+  const from = V.z[p.id], fb = baseZone(from), W = innerWidth, H = innerHeight;
+  const strip = z => z === 'top' ? { left: 0, top: 0, right: W, bottom: H * 0.2 } : z === 'bottom' ? { left: 0, top: H * 0.8, right: W, bottom: H } : z === 'left' ? { left: 0, top: H * 0.2, right: W * 0.22, bottom: H * 0.8 } : { left: W * 0.78, top: H * 0.2, right: W, bottom: H * 0.8 };
+  const union = z => { const at = slotsIn(V, z).filter(q => q.node !== p.node && q.node.offsetParent !== null); if (!at.length) return null; const rs = at.map(q => q.node.getBoundingClientRect()); const l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top)), r2 = Math.max(...rs.map(r => r.right)), b2 = Math.max(...rs.map(r => r.bottom)); return { left: l, top: t, right: r2, bottom: b2 }; };
+  const box = q => ({ left: q.left, top: q.top, right: q.right, bottom: q.bottom, width: q.right - q.left, height: q.bottom - q.top });
+  const doDrop = z => { const at = slotsIn(V, z); if (z === 'bottom' || !at.length) { // the bottom takes two panels: the new one goes to the free slot (or swaps if both are full)
+      const slot = z === 'bottom' ? (at.some(q => V.z[q.id] === 'bottom') ? 'bottom2' : 'bottom') : z, other = at.find(q => V.z[q.id] === slot);
+      if (other) { if (canGo(V, other, fb)) { V.z[other.id] = from; V.z[p.id] = slot; } else return; } else V.z[p.id] = slot; }
+    else { const q = at[0]; if (!canGo(V, q, fb)) return; V.z[q.id] = from; V.z[p.id] = z; }
+    save(V); apply(V); };
+  SMA_POP.start({ el: p.node, x: ev0.clientX, y: ev0.clientY, stay: fb, hide: [p.edge, p.grip],
+    targets: () => ALL.filter(z => z !== 'bottom2' && z !== fb).map(z => { const at = slotsIn(V, z), ok = canGo(V, p, z), u = union(z);
+      return { key: z, ok, rect: box(u || strip(z)), label: !ok ? 'Not here' : at.length ? 'Swap with ' + at.map(q => q.name).join(' / ') : 'Move here' }; })
+      .concat([{ key: fb, ok: true, label: '', rect: box(p.node.previousElementSibling.getBoundingClientRect()) }]),
+    fallback: (x, y) => { for (const z of ['top', 'bottom', 'left', 'right']) { const q = strip(z); if (x >= q.left && x <= q.right && y >= q.top && y <= q.bottom) return z; } return null; },
+    flip: z => [...slotsIn(V, z).map(q => q.node), p.node], drop: doDrop });
 }
 const INTERACTIVE = 'button,input,select,textarea,label,a,summary,canvas,video,progress,[contenteditable],.md-edge,.md-grip,details,output';
 ready.forEach(V => V.P.forEach(p => {
