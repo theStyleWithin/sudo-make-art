@@ -1,0 +1,102 @@
+// Modular panels for the other apps (the video editor, Convert images, Convert videos, Trim video, Trim audio), the same idea as in Design:
+// hold the left mouse button on a panel's grip (or press and hold on its empty background) and drag it onto another side to move it there or
+// swap places with the panel that is there; pull a panel's inner edge to stretch it. Only sides that make sense for a panel are offered.
+// Layouts are remembered per app on this device. Original code for this project.
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const ALL = ['top', 'left', 'right', 'bottom'], vert = z => z === 'left' || z === 'right';
+// each app: its root, the body class that shows it, the middle piece that never moves, and the panels that can
+const VIEWS = [
+  { key: 'video', root: '#videoview', mode: 'video-mode', center: '#v-stage', flat: ['.v-mid'], banner: '#v-banner', panels: [
+    { id: 'top', el: '.v-top', zone: 'top', allow: ALL, kind: 'bar', name: 'Top bar' }, { id: 'bin', el: '#v-bin', zone: 'left', allow: ['left', 'right'], kind: 'side', name: 'Media', w: 200 },
+    { id: 'props', el: '#v-props', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Properties', w: 250 }, { id: 'tl', el: '#v-timeline', zone: 'bottom', allow: ['top', 'bottom'], kind: 'tl', name: 'Timeline' }] },
+  { key: 'convert', root: '#convertview', mode: 'convert-mode', center: '#cv-list', flat: ['.cv-main', '#cv-drop'], panels: [
+    { id: 'bar', el: '.cv-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Buttons' }, { id: 'opts', el: '#cv-opts', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Options', w: 310 },
+    { id: 'foot', el: '#cv-foot', zone: 'bottom', allow: ALL, kind: 'bar', name: 'Progress and Convert' }] },
+  { key: 'vconvert', root: '#vconvertview', mode: 'vconvert-mode', center: '#vc-list', flat: ['.cv-main', '#vc-drop'], panels: [
+    { id: 'bar', el: '#vc-drop .cv-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Buttons' }, { id: 'opts', el: '#vc-opts', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Options', w: 310 },
+    { id: 'foot', el: '#cv-foot', zone: 'bottom', allow: ALL, kind: 'bar', name: 'Progress and Convert' }] },
+  { key: 'vtrim', root: '#vtrimview', mode: 'vtrim-mode', center: '#vtr-stage', flat: ['#vt-main'], pad: true, group: { host: '#vt-main', keep: '#vtr-stage', id: 'vt-ctlgroup' }, panels: [
+    { id: 'bar', el: '#vt-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Open bar' }, { id: 'ctl', el: '#vt-ctlgroup', zone: 'bottom', allow: ALL, kind: 'group', name: 'Clip controls', w: 340 },
+    { id: 'foot', el: '#vtr-foot', zone: 'bottom2', allow: ALL, kind: 'bar', name: 'Trim and progress' }] },
+  { key: 'atrim', root: '#atrimview', mode: 'atrim-mode', center: '#at-wave', flat: ['#at-main'], pad: true, group: { host: '#at-main', keep: '#at-wave', id: 'at-ctlgroup' }, panels: [
+    { id: 'bar', el: '#at-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Open bar' }, { id: 'ctl', el: '#at-ctlgroup', zone: 'bottom', allow: ALL, kind: 'group', name: 'Clip controls', w: 340 },
+    { id: 'foot', el: '#at-foot', zone: 'bottom2', allow: ALL, kind: 'bar', name: 'Save bar' }] },
+];
+const KEY = k => 'sma-md-' + k;
+const wide = () => window.innerWidth > 820;
+const ready = [];
+for (const V of VIEWS) {
+  V.rootEl = $(V.root); if (!V.rootEl) continue;
+  if (V.group) { const host = $(V.group.host), keep = $(V.group.keep); if (!host || !keep || $('#' + V.group.id)) continue; const g = document.createElement('div'); g.id = V.group.id; g.className = 'md-group';
+    [...host.children].filter(c => c !== keep).forEach(c => g.append(c)); host.append(g); }
+  const q = sel => V.rootEl.querySelector(sel); // look inside this app only (two apps share the id cv-foot)
+  V.P = V.panels.map(p => ({ ...p, node: q(p.el) })).filter(p => p.node); if (V.P.length !== V.panels.length || !q(V.center)) continue;
+  V.centerEl = q(V.center); V.bannerEl = V.banner && q(V.banner);
+  ready.push(V);
+}
+// each panel sits in a zone; the bottom has two slots (bottom = next to the picture, bottom2 = the very bottom) so two panels can share it
+function load(V) { const d = {}; V.P.forEach(p => { d[p.id] = p.zone; }); try { const j = JSON.parse(localStorage.getItem(KEY(V.key)) || 'null'); if (j && j.z && V.P.every(p => typeof j.z[p.id] === 'string')) { const ok = V.P.every(p => (p.allow.includes(j.z[p.id]) || j.z[p.id] === 'bottom2' && p.allow.includes('bottom'))); if (ok && new Set(V.P.map(p => j.z[p.id])).size === V.P.length) { V.z = j.z; V.size = j.size || {}; return; } } } catch (e) { /* default */ } V.z = d; V.size = {}; }
+const save = V => { try { localStorage.setItem(KEY(V.key), JSON.stringify({ z: V.z, size: V.size })); } catch (e) { /* not remembered */ } };
+const baseZone = z => z === 'bottom2' ? 'bottom' : z;
+ready.forEach(V => {
+  load(V);
+  V.P.forEach(p => { p.edge = document.createElement('div'); p.edge.className = 'md-edge'; p.edge.title = 'Hold and drag to stretch this panel. Double-click to put its size back.'; p.grip = document.createElement('div'); p.grip.className = 'md-grip'; p.grip.textContent = '⠿'; p.grip.title = 'Hold and drag onto another side to move this panel. Right-click for more.';
+    p.node.after(p.edge, p.grip); p.node.classList.add('md-p'); p.node.dataset.kind = p.kind; });
+  V.centerEl.classList.add('md-c'); if (V.pad) V.rootEl.classList.add('md-pad');
+});
+const area = (V, z) => { const bz = baseZone(z); return bz === 'top' ? '1/1/2/4' : bz === 'bottom' ? (z === 'bottom2' ? '5/1/6/4' : '4/1/5/4') : bz === 'left' ? '3/1/4/2' : '3/3/4/4'; };
+function apply(V) {
+  V.P.forEach(p => { const z = V.z[p.id], bz = baseZone(z), v = vert(bz), sz = V.size[p.id] || {}; p.zoneNow = z;
+    p.node.dataset.z = bz; p.node.style.gridArea = area(V, z); p.edge.style.gridArea = p.grip.style.gridArea = area(V, z); p.edge.dataset.z = p.grip.dataset.z = bz;
+    if (v) { p.node.style.width = (sz.v || p.w || (p.kind === 'bar' ? 220 : p.kind === 'group' ? 340 : 0)) ? (sz.v || p.w || (p.kind === 'bar' ? 220 : 340)) + 'px' : ''; p.node.style.height = ''; }
+    else { p.node.style.width = ''; p.node.style.height = sz.h ? sz.h + 'px' : ''; } });
+  if (V.bannerEl) V.bannerEl.style.gridArea = '2/1/3/4';
+  window.dispatchEvent(new Event('resize'));
+}
+function sync() { const on = wide(); ready.forEach(V => { const act = on && document.body.classList.contains(V.mode); if (act !== V.rootEl.classList.contains('md-on')) { V.rootEl.classList.toggle('md-on', act); if (act) apply(V); else V.P.forEach(p => { ['width', 'height', 'gridArea'].forEach(k => { p.node.style[k] = ''; }); }); } }); }
+new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] }); window.addEventListener('resize', sync);
+
+// ---------- stretching ----------
+ready.forEach(V => V.P.forEach(p => { let drag = null;
+  p.edge.addEventListener('pointerdown', ev => { if (ev.button) return; const r = p.node.getBoundingClientRect(); drag = { z: baseZone(V.z[p.id]), x: ev.clientX, y: ev.clientY, w: r.width, h: r.height }; p.edge.setPointerCapture(ev.pointerId); document.body.classList.add('dd-stretch'); ev.preventDefault(); });
+  p.edge.addEventListener('pointermove', ev => { if (!drag) return; const z = drag.z, v = vert(z); let n = v ? drag.w + (z === 'left' ? ev.clientX - drag.x : drag.x - ev.clientX) : drag.h + (z === 'top' ? ev.clientY - drag.y : drag.y - ev.clientY);
+    n = Math.round(Math.max(v ? 150 : 34, Math.min((v ? innerWidth : innerHeight) * 0.6, n))); (V.size[p.id] = V.size[p.id] || {})[v ? 'v' : 'h'] = n; if (v) p.node.style.width = n + 'px'; else p.node.style.height = n + 'px'; });
+  const end = ev => { if (!drag) return; drag = null; document.body.classList.remove('dd-stretch'); try { p.edge.releasePointerCapture(ev.pointerId); } catch (e) { /* released */ } save(V); window.dispatchEvent(new Event('resize')); };
+  p.edge.addEventListener('pointerup', end); p.edge.addEventListener('pointercancel', end);
+  p.edge.addEventListener('dblclick', () => { const v = vert(baseZone(V.z[p.id])); if (V.size[p.id]) delete V.size[p.id][v ? 'v' : 'h']; save(V); apply(V); }); }));
+
+// ---------- moving and swapping ----------
+const drops = document.createElement('div'); drops.id = 'md-drops'; drops.hidden = true; document.body.append(drops);
+const zoneAt = (x, y) => { const W = innerWidth, H = innerHeight; if (y < H * 0.2) return 'top'; if (y > H * 0.8) return 'bottom'; if (x < W * 0.22) return 'left'; if (x > W * 0.78) return 'right'; return null; };
+const slotsIn = (V, bz) => V.P.filter(q => baseZone(V.z[q.id]) === bz);
+function canGo(V, p, bz) { return p.allow.includes(bz); }
+function startDrag(V, p, ev0) {
+  const from = V.z[p.id], fb = baseZone(from); document.body.classList.add('dd-dragging'); drops.hidden = false; drops.textContent = ''; const boxes = {};
+  ALL.forEach(z => { const d = document.createElement('div'); d.className = 'dd-drop dd-d-' + z; const at = slotsIn(V, z), ok = canGo(V, p, z) || z === fb; d.textContent = z === fb ? 'Stay here' : !ok ? 'Not here' : at.length ? 'Swap with ' + at.map(q => q.name).join(' / ') : 'Move here'; d.classList.toggle('md-no', !ok); boxes[z] = d; drops.append(d); });
+  let over = null; const mv = ev => { const z = zoneAt(ev.clientX, ev.clientY); if (z !== over) { over = z; ALL.forEach(k => boxes[k].classList.toggle('on', k === z && !boxes[k].classList.contains('md-no'))); } };
+  const finish = ev => { window.removeEventListener('pointermove', mv, true); window.removeEventListener('pointerup', finish, true); window.removeEventListener('pointercancel', finish, true); window.removeEventListener('keydown', esc, true);
+    drops.hidden = true; document.body.classList.remove('dd-dragging'); const z = ev && ev.type === 'pointerup' ? zoneAt(ev.clientX, ev.clientY) : null;
+    if (z && z !== fb && canGo(V, p, z)) { const at = slotsIn(V, z); if (z === 'bottom' || !at.length) { // the bottom takes two panels: the new one goes to the free slot (or swaps if both are full)
+        const slot = z === 'bottom' ? (at.some(q => V.z[q.id] === 'bottom') ? 'bottom2' : 'bottom') : z, other = at.find(q => V.z[q.id] === slot);
+        if (other) { if (canGo(V, other, fb)) { V.z[other.id] = from; V.z[p.id] = slot; } else return; } else V.z[p.id] = slot; }
+      else { const q = at[0]; if (!canGo(V, q, fb)) return; V.z[q.id] = from; V.z[p.id] = z; }
+      save(V); apply(V); } };
+  const esc = e => { if (e.key === 'Escape') finish({ type: 'cancel' }); };
+  window.addEventListener('pointermove', mv, true); window.addEventListener('pointerup', finish, true); window.addEventListener('pointercancel', finish, true); window.addEventListener('keydown', esc, true); mv(ev0);
+}
+const INTERACTIVE = 'button,input,select,textarea,label,a,summary,canvas,video,progress,[contenteditable],.md-edge,.md-grip,details,output';
+ready.forEach(V => V.P.forEach(p => {
+  const arm = (ev, immediate) => { if (ev.button || !V.rootEl.classList.contains('md-on')) return; const x0 = ev.clientX, y0 = ev.clientY; let t = 0;
+    const clear = () => { clearTimeout(t); window.removeEventListener('pointermove', check, true); window.removeEventListener('pointerup', clear, true); window.removeEventListener('pointercancel', clear, true); };
+    const go = e => { clear(); startDrag(V, p, e); }, check = e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > (immediate ? 4 : 8)) { if (immediate) go(e); else clear(); } };
+    window.addEventListener('pointermove', check, true); window.addEventListener('pointerup', clear, true); window.addEventListener('pointercancel', clear, true); if (!immediate) t = setTimeout(() => go({ clientX: x0, clientY: y0 }), 420); };
+  p.grip.addEventListener('pointerdown', ev => { arm(ev, true); ev.preventDefault(); });
+  p.node.addEventListener('pointerdown', ev => { if (ev.target.closest(INTERACTIVE) && ev.target !== p.node) return; arm(ev, false); });
+  p.grip.addEventListener('contextmenu', ev => { ev.preventDefault(); if (!window.SMA_CTX) return; SMA_CTX.show(ev.clientX, ev.clientY, [
+    { label: 'Put every panel back where it started', fn: () => { V.P.forEach(q => { V.z[q.id] = q.zone; }); V.size = {}; save(V); apply(V); } },
+    { label: 'Put this panel\'s size back', fn: () => { delete V.size[p.id]; save(V); apply(V); } }]); });
+}));
+sync();
+})();
