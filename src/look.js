@@ -16,7 +16,7 @@ const GRADS = [['Sunrise', '#ff9a8b', '#ff6a88'], ['Ocean', '#2193b0', '#6dd5ed'
   ['Slate', '#232526', '#414345'], ['Mint', '#11998e', '#38ef7d'], ['Candy', '#ff6a95', '#7f7fd5'], ['Night sky', '#0f2027', '#2c5364'], ['Forest floor', '#134e5e', '#71b280'], ['Rosewood', '#42275a', '#734b6d'], ['Gold hour', '#f7971e', '#ffd200'], ['Berry', '#c33764', '#1d2671'],
   ['Steel', '#485563', '#29323c'], ['Meadow', '#56ab2f', '#a8e063'], ['Blush', '#ee9ca7', '#ffdde1'], ['Deep sea', '#0b486b', '#f56217'], ['Twilight', '#1a2a6c', '#b21f1f'], ['Frost', '#e0eafc', '#cfdef3'], ['Cocoa', '#3e2723', '#8d6e63'], ['Neon', '#12c2e9', '#f64f59']];
 const HEX = /^#[0-9a-f]{6}$/i, clampN = (v, a, b, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
-const HOME0 = { mode: 'theme', c: '#2b2750', g: 0, ang: 180, pat: 'none', patc: '#ffffff', patop: 12 };
+const HOME0 = { mode: 'theme', c: '#2b2750', g: 0, ang: 180, pat: 'none', patc: '#ffffff', patop: 12, pic: null, dim: 35, fit: 'cover' };
 const blank = () => ({ theme: 'midnight', custom: { ...DEF }, perApp: false, apps: {}, glow: 'none', see: 0, pic: null, dim: 65, home: { ...HOME0 } });
 function get() {
   let o = blank(); try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && typeof j === 'object') {
@@ -25,7 +25,7 @@ function get() {
     o.perApp = !!j.perApp; for (const [id] of APPS) if (j.apps && HEX.test(j.apps[id])) o.apps[id] = j.apps[id];
     o.glow = ['none', 'soft', 'diag'].includes(j.glow) ? j.glow : 'none'; o.see = clampN(j.see, 0, 35, 0); o.dim = clampN(j.dim, 0, 90, 65);
     if (j.home && typeof j.home === 'object') { const h = j.home; o.home = { mode: ['theme', 'colour', 'gradient', 'picture'].includes(h.mode) ? h.mode : 'theme', c: HEX.test(h.c) ? h.c : HOME0.c, g: clampN(h.g, 0, GRADS.length - 1, 0), ang: [45, 90, 135, 180].includes(+h.ang) ? +h.ang : 180,
-      pat: ['none', 'dots', 'grid', 'lines', 'diamonds', 'checker'].includes(h.pat) ? h.pat : 'none', patc: HEX.test(h.patc) ? h.patc : '#ffffff', patop: clampN(h.patop, 3, 60, 12) }; }
+      pat: ['none', 'dots', 'grid', 'lines', 'diamonds', 'checker'].includes(h.pat) ? h.pat : 'none', patc: HEX.test(h.patc) ? h.patc : '#ffffff', patop: clampN(h.patop, 3, 60, 12), pic: h.pic && typeof h.pic.path === 'string' ? { path: h.pic.path, name: String(h.pic.name || '').slice(0, 120) } : null, dim: clampN(h.dim, 0, 90, 35), fit: ['cover', 'contain', 'tile'].includes(h.fit) ? h.fit : 'cover' }; }
     if (j.pic && typeof j.pic.path === 'string' && typeof j.pic.name === 'string') o.pic = { path: j.pic.path, name: j.pic.name.slice(0, 120) };
   } } catch (e) { /* default */ }
   return o;
@@ -64,11 +64,12 @@ function homeBg() { // the Home screen's own background (the big area behind you
   const layers = [...patternLayers(h)];
   if (h.mode === 'colour') layers.push(`linear-gradient(${h.c},${h.c})`);
   else if (h.mode === 'gradient') { const g = GRADS[h.g] || GRADS[0]; layers.push(`linear-gradient(${h.ang}deg, ${g[1]}, ${g[2]})`); }
-  else if (h.mode === 'picture' && picUrl()) { const c = rgba(base().bg, (S.dim / 100).toFixed(2)); layers.push(`linear-gradient(${c},${c})`, `url("${picUrl()}") center/cover no-repeat`); }
+  else if (h.mode === 'picture' && homePicUrl()) { const c = rgba('#000000', (h.dim / 100).toFixed(2)); layers.push(`linear-gradient(${c},${c})`, `url("${homePicUrl()}") ` + (h.fit === 'tile' ? '0 0/auto repeat' : h.fit === 'contain' ? 'center/contain no-repeat' : 'center/cover no-repeat'), `linear-gradient(${base().bg},${base().bg})`); }
   else layers.push(S.theme === 'midnight' ? 'linear-gradient(180deg,#2b2750,var(--bg) 260px)' : 'linear-gradient(180deg,color-mix(in srgb,var(--acc) 22%,var(--bg)),var(--bg) 260px)');
   return layers.join(',');
 }
 const sel = id => id === 'design' ? 'body:not([class*="-mode"])' : 'body.' + id + '-mode';
+function homePicUrl() { return window.sma && window.sma.linked && S.home.pic ? window.sma.linked.url('lookhome') : ''; }
 function picUrl() { return window.sma && window.sma.linked && S.pic ? window.sma.linked.url('lookbg') : ''; }
 function css() {
   const plain = S.theme === 'midnight' && !S.perApp && S.glow === 'none' && !S.see && !S.pic && !homeBg();
@@ -85,7 +86,8 @@ function css() {
   return out.join('\n');
 }
 function paint() { let st = document.getElementById('sma-look-css'); if (!st) { st = document.createElement('style'); st.id = 'sma-look-css'; document.head.append(st); } st.textContent = css(); }
-async function boot() { if (S.pic && window.sma && window.sma.linked) { try { const st = await window.sma.linked.link('lookbg', S.pic.path); if (!st) { S.pic = null; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } } } catch (e) { /* ignore */ } } paint(); }
+async function boot() { if (S.home.pic && window.sma && window.sma.linked) { try { const st = await window.sma.linked.link('lookhome', S.home.pic.path); if (!st) { S.home.pic = null; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } } } catch (e) { /* ignore */ } }
+  if (S.pic && window.sma && window.sma.linked) { try { const st = await window.sma.linked.link('lookbg', S.pic.path); if (!st) { S.pic = null; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } } } catch (e) { /* ignore */ } } paint(); }
 // ---- a colour for one single panel (right-click a panel's hand tab > Colour of this panel) ----
 const PK = 'sma-panelcolors'; let PC = {};
 const normP = v => { if (typeof v === 'string') return HEX.test(v) ? { c: v } : null; if (!v || typeof v !== 'object') return null; const see = v.see === undefined ? undefined : clampN(v.see, 0, 80, 0);
@@ -155,12 +157,18 @@ function render(body) {
     const f = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => { const file = f.files[0]; if (!file) return; const p = L.pathFor(file); const st = p && await L.link('lookbg', p); if (!st) { alert('Could not use that picture.'); return; } S.pic = { path: p, name: file.name }; save(); drawPic(); } });
     picBox.append(f, el('button', { type: 'button', onclick: () => f.click() }, S.pic ? 'Choose a different picture…' : 'Choose a picture…'), ...(S.pic ? [el('button', { type: 'button', onclick: () => { S.pic = null; L.unlink('lookbg'); save(); drawPic(); } }, 'Remove picture'), el('small', {}, ' ' + S.pic.name + ' (kept where it is, not copied)'),
       el('label', { class: 'lk-sl' }, 'Darken the picture ', el('input', { type: 'range', min: 0, max: 90, value: S.dim, oninput: e => { S.dim = +e.target.value; save(); } }))] : [])); };
+  const homePic = (H, chg) => { const L = window.sma && window.sma.linked; if (!L) return el('p', { class: 'set-note' }, 'Home pictures are available in the desktop app.');
+    const use = async file => { if (!file) return; if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) && !/\.(png|jpe?g|webp|gif)$/i.test(file.name)) { alert('Please choose a PNG or JPG picture.'); return; } const p = L.pathFor(file); const st = p && await L.link('lookhome', p); if (!st) { alert('Could not use that picture.'); return; } S.home.pic = { path: p, name: file.name }; save(); drawHome(); };
+    const f = el('input', { type: 'file', accept: '.png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg', hidden: true, onchange: () => use(f.files[0]) });
+    const box = el('div', { class: 'lk-drop' + (H.pic ? ' has' : ''), tabindex: 0 }, f, el('b', {}, H.pic ? H.pic.name : 'Drop a PNG or JPG here'), el('small', {}, H.pic ? '(kept where it is, not copied)' : 'or'), el('button', { type: 'button', onclick: () => f.click() }, H.pic ? 'Choose a different picture…' : 'Choose a picture…'), ...(H.pic ? [el('button', { type: 'button', onclick: () => { L.unlink('lookhome'); chg({ pic: null }); } }, 'Remove')] : []));
+    box.ondragover = e => { e.preventDefault(); box.classList.add('over'); }; box.ondragleave = () => box.classList.remove('over'); box.ondrop = e => { e.preventDefault(); box.classList.remove('over'); use(e.dataTransfer.files[0]); };
+    return el('div', {}, box, ...(H.pic ? [el('label', { class: 'lk-sl' }, 'Fit ', el('select', { onchange: e => chg({ fit: e.target.value }) }, ...[['cover', 'Fill the screen'], ['contain', 'Show all of it'], ['tile', 'Repeat it']].map(([v, t]) => el('option', { value: v, selected: v === H.fit }, t)))), el('label', { class: 'lk-sl' }, 'Darken it ', el('input', { type: 'range', min: 0, max: 90, value: H.dim, oninput: e => { S.home.dim = +e.target.value; save(); } }))] : [])); };
   const drawHome = () => { const H = S.home, chg = o => { S.home = { ...S.home, ...o }; save(); drawHome(); };
     const modes = [['theme', 'As the theme'], ['colour', 'One colour'], ['gradient', 'Gradient'], ['picture', 'My picture']];
     const mrow = el('div', { class: 'bs-row' }, ...modes.map(([id, name]) => el('label', { class: 'bs-opt' + (H.mode === id ? ' on' : '') }, el('input', { type: 'radio', name: 'lkhome', checked: H.mode === id, onchange: () => chg({ mode: id }) }), el('b', {}, name))));
     const more = H.mode === 'colour' ? el('div', {}, swatchGrid(c => chg({ c }), H.c), el('label', { class: 'bs-pick' }, el('input', { type: 'color', value: H.c, oninput: e => { S.home.c = e.target.value; save(); } }), el('span', {}, 'Any colour')))
       : H.mode === 'gradient' ? el('div', {}, gradGrid(g => chg({ g }), H.g), el('label', { class: 'lk-sl' }, 'Direction ', el('select', { onchange: e => chg({ ang: +e.target.value }) }, ...[[180, '↓ down'], [135, '↘ diagonal'], [90, '→ across'], [45, '↗ up and across']].map(([d, t]) => el('option', { value: d, selected: d === H.ang }, t)))))
-      : H.mode === 'picture' ? el('p', { class: 'set-note' }, S.pic ? 'Using your background picture (change it below).' : 'Choose a background picture below first.') : null;
+      : H.mode === 'picture' ? homePic(H, chg) : null;
     const prow = el('div', { class: 'lk-pic' }, el('label', { class: 'lk-sl' }, 'Pattern on top ', el('select', { onchange: e => chg({ pat: e.target.value }) }, ...PATTERNS.map(([id, n]) => el('option', { value: id, selected: id === H.pat }, n)))),
       ...(H.pat !== 'none' ? [el('label', { class: 'bs-pick' }, el('input', { type: 'color', value: H.patc, oninput: e => { S.home.patc = e.target.value; save(); } }), el('span', {}, 'Pattern colour')), el('label', { class: 'lk-sl' }, 'Strength ', el('input', { type: 'range', min: 3, max: 60, value: H.patop, oninput: e => { S.home.patop = +e.target.value; save(); } }))] : []));
     homeBox.replaceChildren(mrow, ...(more ? [more] : []), prow); };
@@ -175,7 +183,7 @@ function render(body) {
     el('button', { type: 'button', onclick: () => window.SMA_PANELCOLOR.resetAll() }, 'Put every panel back to the theme colour'),
     el('h3', { class: 'q-h' }, 'Home background'), el('p', { class: 'set-note' }, 'The big area behind your projects on the Home screen can have its own look.'), homeBox,
     el('h3', { class: 'q-h' }, 'Background picture'), picBox, el('p', { class: 'set-note' }, ''),
-    el('button', { type: 'button', onclick: () => { if (window.sma && window.sma.linked) window.sma.linked.unlink('lookbg'); S = blank(); save(); window.SMA_PANELCOLOR.resetAll(); drawAll(); } }, 'Put the original look back'));
+    el('button', { type: 'button', onclick: () => { if (window.sma && window.sma.linked) { window.sma.linked.unlink('lookbg'); window.sma.linked.unlink('lookhome'); } S = blank(); save(); window.SMA_PANELCOLOR.resetAll(); drawAll(); } }, 'Put the original look back'));
   drawAll();
 }
 (window.SMA_SETTINGS_TABS = window.SMA_SETTINGS_TABS || []).push({ id: 'look', label: 'Look', render });

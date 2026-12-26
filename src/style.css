@@ -1274,3 +1274,5 @@ body.hd-drag #home{overflow-x:hidden}
 #newbg .nb-sw{width:24px;height:24px;padding:0;border-radius:6px;border:1px solid #0008}#newbg .on{outline:2px solid var(--acc);outline-offset:1px}
 #newbg details{margin-left:auto}#newbg details[open] .pc-sw{position:absolute;bottom:100%;right:18px;width:340px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 10px 30px #000a}
 #newbg .pc-sw button{min-height:0}
+
+.lk-drop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px;border:2px dashed var(--line);border-radius:12px;background:var(--well,#1b1c22)}.lk-drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--well,#1b1c22))}
