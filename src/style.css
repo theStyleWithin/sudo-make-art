@@ -1102,3 +1102,5 @@ body.dd-dragging{user-select:none;cursor:grabbing}body.dd-stretch{user-select:no
 #dd-fmark{position:fixed;z-index:210;pointer-events:none;border:2px dashed var(--acc);background:#8b5cf622;border-radius:10px}#dd-fmark.line{border:0;background:var(--acc);border-radius:2px}
 @media print{.dd-float,#dd-fmark{display:none!important}}
 .dd-float button.on{background:var(--accent,#8b5cf6);color:#fff}
+/* a single pinned button: no bar in the way, just the button sitting where it was put; the handle shows on hover */
+body.dd-on .dd-float.dd-solo{background:#272932cc;padding:0 4px 4px;border-radius:12px}.dd-solo .dd-fgrip{opacity:0;transition:opacity .12s}.dd-solo:hover .dd-fgrip{opacity:1}

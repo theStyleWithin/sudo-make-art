@@ -49,13 +49,13 @@ function begin(el, ev0, cont, isChip) {
   const place = ev => { ghost.style.left = ev.clientX - 20 + 'px'; ghost.style.top = ev.clientY - 14 + 'px';
     const conts = isChip ? [rowA, footer] : [tools]; let c = null; for (const k of conts) { const r = k.getBoundingClientRect(); if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top - 6 && ev.clientY <= r.bottom + 6) c = k; }
     if (!c && isChip) { let bd = 1e9; for (const k of conts) { const r = k.getBoundingClientRect(), d = Math.abs(ev.clientY - (r.top + r.height / 2)); if (d < bd) { bd = d; c = k; } } }
-    cur = c && { c, ...spot(c, el, ev.clientX, ev.clientY) }; marker.hidden = !cur; if (!isChip && window.SMA_DDFLOAT) { if (cur) SMA_DDFLOAT.clear(); else SMA_DDFLOAT.preview(el, ev.clientX, ev.clientY); }
+    cur = c && { c, ...spot(c, el, ev.clientX, ev.clientY) }; marker.hidden = !cur; if (!isChip && window.SMA_DDFLOAT) { if (cur) SMA_DDFLOAT.clear(); else SMA_DDFLOAT.preview(el, ev.clientX, ev.clientY, ev.altKey); }
     if (cur) Object.assign(marker.style, { left: cur.x + 'px', top: cur.y + 'px', width: cur.w + 'px', height: cur.h + 'px' }); };
   const off = () => { for (const [t, f] of [['pointermove', mv], ['pointerup', up], ['pointercancel', cancel]]) window.removeEventListener(t, f, true); window.removeEventListener('keydown', key, true);
     ghost.remove(); ghost = null; marker.hidden = true; window.SMA_DDFLOAT && SMA_DDFLOAT.clear(); document.body.classList.remove('dd-itemdrag'); el.classList.remove('dd-lifted'); };
   const mv = ev => place(ev), cancel = () => off(), key = ev => { if (ev.key === 'Escape') off(); };
   const up = ev => { place(ev); const t = cur; off(); window.SMA_DDFLOAT && SMA_DDFLOAT.clear(); const stop = e => { e.stopPropagation(); e.preventDefault(); }; window.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', stop, true), 0);
-    if (!t) { if (!isChip && window.SMA_DDFLOAT) SMA_DDFLOAT.drop(el, ev.clientX, ev.clientY); return; }
+    if (!t) { if (!isChip && window.SMA_DDFLOAT) SMA_DDFLOAT.drop(el, ev.clientX, ev.clientY, ev.altKey); return; }
     if (isChip) { t.ref ? (t.after ? t.ref.after(el) : t.ref.before(el)) : t.c.append(el); S.rows = { A: items(rowA).map(e => e.dataset.chip), B: items(footer).map(e => e.dataset.chip) }; }
     else { const keys = items(tools, el).map(toolKey), at = t.ref ? keys.indexOf(toolKey(t.ref)) + (t.after ? 1 : 0) : keys.length; keys.splice(at, 0, toolKey(el)); S.tools = keys; applyTools(); }
     save(); window.dispatchEvent(new Event('resize')); };

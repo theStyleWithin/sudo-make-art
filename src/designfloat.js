@@ -16,7 +16,7 @@ const org = b => ({ x: b.x + PAD, y: b.y + PAD + GRIP });
 function normalize(b) { const mc = Math.min(...b.cells.map(c => c.c)), mr = Math.min(...b.cells.map(c => c.r)); if (mc || mr) { b.cells.forEach(c => { c.c -= mc; c.r -= mr; }); b.x += mc * P; b.y += mr * P; } }
 function render(b) { normalize(b); const { W, H } = dims(b), w = PAD * 2 + W * P - 4, h = PAD * 2 + GRIP + H * P - 4;
   b.x = Math.max(0, Math.min(innerWidth - w, b.x)); b.y = Math.max(0, Math.min(innerHeight - h, b.y));
-  Object.assign(b.el.style, { left: b.x + 'px', top: b.y + 'px', width: w + 'px', height: h + 'px' });
+  b.el.classList.toggle('dd-solo', b.cells.length === 1); Object.assign(b.el.style, { left: b.x + 'px', top: b.y + 'px', width: w + 'px', height: h + 'px' });
   b.grid.style.gridTemplateColumns = `repeat(${W},${CELL}px)`; b.grid.style.gridTemplateRows = `repeat(${H},${CELL}px)`;
   b.cells.forEach(c => { c.b.style.gridColumn = c.c + 1; c.b.style.gridRow = c.r + 1; }); }
 function make(x, y, si) { const el = document.createElement('div'); el.className = 'dd-float'; const grip = document.createElement('div'); grip.className = 'dd-fgrip'; grip.title = 'Hold and drag to move this toolbox. It clicks onto other boxes. Right-click for more.';
@@ -37,9 +37,9 @@ window.addEventListener('resize', () => boxes.forEach(render));
 
 // ---- where would a button land? ----
 const cellPos = (b, c, r) => { const o = org(b); return { x: o.x + c * P, y: o.y + r * P }; };
-function target(btn, x, y) {
+function target(btn, x, y, free) {
   let best = null, bd = SNAP;
-  for (const b of boxes) { const occ = new Set(b.cells.filter(c => c.b !== btn).map(c => c.c + ',' + c.r)); if (!occ.size) continue; const seen = new Set();
+  for (const b of boxes) { if (free) break; const occ = new Set(b.cells.filter(c => c.b !== btn).map(c => c.c + ',' + c.r)); if (!occ.size) continue; const seen = new Set();
     for (const k of occ) { const [c, r] = k.split(',').map(Number); for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nc = c + dc, nr = r + dr, nk = nc + ',' + nr; if (occ.has(nk) || seen.has(nk)) continue; seen.add(nk);
       const p = cellPos(b, nc, nr), d = Math.hypot(x - (p.x + CELL / 2), y - (p.y + CELL / 2)); if (d < bd) { bd = d; best = { kind: 'cell', b, c: nc, r: nr, x: p.x, y: p.y }; } } } }
   if (best) return best;
@@ -47,12 +47,12 @@ function target(btn, x, y) {
   return { kind: 'new', x: x - PAD - CELL / 2, y: y - PAD - GRIP - CELL / 2 };
 }
 const mark = document.createElement('div'); mark.id = 'dd-fmark'; mark.hidden = true; document.body.append(mark);
-function preview(btn, x, y) { const t = target(btn, x, y); mark.hidden = false; mark.classList.toggle('line', t.kind === 'dock');
+function preview(btn, x, y, free) { const t = target(btn, x, y, free); mark.hidden = false; mark.classList.toggle('line', t.kind === 'dock');
   if (t.kind === 'cell') Object.assign(mark.style, { left: t.x + 'px', top: t.y + 'px', width: CELL + 'px', height: CELL + 'px' });
   else if (t.kind === 'new') Object.assign(mark.style, { left: t.x + 'px', top: t.y + 'px', width: CELL + PAD * 2 + 'px', height: CELL + PAD * 2 + GRIP + 'px' });
   else { const s = SMA_DDITEMS.dockSpot(btn, x, y); Object.assign(mark.style, { left: s.x + 'px', top: s.y + 'px', width: s.w + 'px', height: s.h + 'px' }); } }
 const clear = () => { mark.hidden = true; };
-function drop(btn, x, y) { if (!live) return; const t = target(btn, x, y), from = btn.parentElement === tools ? null : boxes.find(b => b.cells.some(c => c.b === btn));
+function drop(btn, x, y, free) { if (!live) return; const t = target(btn, x, y, free), from = btn.parentElement === tools ? null : boxes.find(b => b.cells.some(c => c.b === btn));
   if (t.kind === 'dock') { take(btn); SMA_DDITEMS.dockTool(btn, x, y); }
   else if (t.kind === 'cell') { take(btn); put(t.b, btn, t.c, t.r); render(t.b); }
   else if (from && from.cells.length === 1) { from.x = t.x; from.y = t.y; render(from); }
@@ -67,10 +67,10 @@ document.addEventListener('pointerdown', ev => { const btn = ev.target.closest('
   const go = e => { clearArm(); drag(btn, e); }, chk = e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 7) go(e); };
   window.addEventListener('pointermove', chk, true); window.addEventListener('pointerup', clearArm, true); window.addEventListener('pointercancel', clearArm, true); t = setTimeout(() => go({ clientX: x0, clientY: y0 }), 380); });
 function drag(btn, ev0) { document.body.classList.add('dd-itemdrag'); btn.classList.add('dd-lifted'); ghost = btn.cloneNode(true); ghost.className = 'dd-ghost'; ghost.style.cssText = `width:${CELL}px;height:${CELL}px`; document.body.append(ghost);
-  const move = e => { ghost.style.left = e.clientX - CELL / 2 + 'px'; ghost.style.top = e.clientY - CELL / 2 + 'px'; preview(btn, e.clientX, e.clientY); };
+  const move = e => { ghost.style.left = e.clientX - CELL / 2 + 'px'; ghost.style.top = e.clientY - CELL / 2 + 'px'; preview(btn, e.clientX, e.clientY, e.altKey); };
   const end = () => { for (const [n, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', end]]) window.removeEventListener(n, f, true); window.removeEventListener('keydown', esc, true); ghost.remove(); ghost = null; clear(); document.body.classList.remove('dd-itemdrag'); btn.classList.remove('dd-lifted'); };
   const esc = e => { if (e.key === 'Escape') end(); };
-  const up = e => { end(); const stop = ev => { ev.stopPropagation(); ev.preventDefault(); }; window.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', stop, true), 0); drop(btn, e.clientX, e.clientY); };
+  const up = e => { end(); const stop = ev => { ev.stopPropagation(); ev.preventDefault(); }; window.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', stop, true), 0); drop(btn, e.clientX, e.clientY, e.altKey); };
   for (const [n, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', end]]) window.addEventListener(n, f, true); window.addEventListener('keydown', esc, true); move(ev0); }
 
 // ---- dragging a whole box: it clicks onto other boxes and joins them ----
@@ -95,6 +95,7 @@ function wireBox(b, grip) {
     grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up); });
   grip.addEventListener('contextmenu', ev => { ev.preventDefault(); if (!window.SMA_CTX) return; SMA_CTX.show(ev.clientX, ev.clientY, [
     { label: 'Put this toolbox\'s buttons back in the Tools panel', fn: () => { for (const c of [...b.cells]) { take(c.b); SMA_DDITEMS.dockTool(c.b, 0, 1e5); } persist(); } },
+    { label: 'Hold Alt while dropping a button to pin it exactly where it lands (no snapping)', fn: () => {} },
     { label: 'Put every button back', fn: () => { SMA_DDFLOAT.reset(); } }]); });
 }
 })();
