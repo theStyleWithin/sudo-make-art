@@ -89,7 +89,8 @@ function adopt(d) { // accepts the old single-page format too
   if (!d.pages) d = { w: d.w, h: d.h, pages: [{ bg: d.bg || '#ffffff', els: d.els || [] }], cur: 0 };
   d.cur = Math.max(0, Math.min(d.cur || 0, d.pages.length - 1)); d.bg = d.pages[d.cur].bg; d.els = d.pages[d.cur].els; doc = d;
 }
-function newDoc(w, h, dpi) { adopt({ w, h, dpi, pages: [{ bg: '#ffffff', els: [] }], cur: 0 }); sel = null; }
+let NEWBG = null; // canvas colour chosen in the New design window (null = as designed, white for blank sizes)
+function newDoc(w, h, dpi) { adopt({ w, h, dpi, pages: [{ bg: NEWBG || '#ffffff', els: [] }], cur: 0 }); sel = null; }
 function goPage(i) { syncPage(); doc.cur = i; doc.bg = doc.pages[i].bg; doc.els = doc.pages[i].els; sel = null; render(); }
 let sel = null, zoom = 0.5, undoS = [], redoS = [];
 const find = id => doc.els.find(e => e.id === id);
@@ -661,7 +662,7 @@ function buildDialog() {
           const d = t.make(), sv = document.createElementNS(NS, 'svg'); sv.setAttribute('viewBox', `0 0 ${d.w} ${d.h}`); sv.setAttribute('class', 'tplprev');
           if (d.bg !== 'transparent') { const r = document.createElementNS(NS, 'rect'); r.setAttribute('width', d.w); r.setAttribute('height', d.h); r.setAttribute('fill', d.bg); sv.append(r); }
           const g = document.createElementNS(NS, 'g'); sv.append(g); try { d.els.filter(e => !e.guide).forEach(e => drawEl(e, g)); } catch (er) {} b.append(sv, Object.assign(document.createElement('b'), { textContent: t.name }), Object.assign(document.createElement('small'), { textContent: t.note || '' }));
-          b.onclick = () => { if (TC.batch && !t.nobatch) return batchChooser(t, () => show(cat), TC); const m = t.make(); commit(); adopt({ w: m.w, h: m.h, dpi: m.dpi, name: t.name, deco: m.deco, pages: [{ bg: m.bg, els: m.els }], cur: 0 }); sel = null; dlg.close(); setMode('design'); fit(); }; grid.append(b); }); });
+          b.onclick = () => { if (TC.batch && !t.nobatch) return batchChooser(t, () => show(cat), TC); const m = t.make(); commit(); adopt({ w: m.w, h: m.h, dpi: m.dpi, name: t.name, deco: m.deco, pages: [{ bg: NEWBG || m.bg, els: m.els }], cur: 0 }); sel = null; dlg.close(); setMode('design'); fit(); }; grid.append(b); }); });
       return;
     }
     if (cat === 'Custom size') {
@@ -692,7 +693,7 @@ function batchChooser(t, back, TC) {
   const m0 = t.make(), slug = s => (String(s).toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'emoji');
   const prefix = slug(t.name.split('·').pop().trim().replace(/\(typical\)/i, '')), cnt = el('input', { type: 'number', min: 2, max: 100, value: 8 }), nm = el('input', { value: prefix, maxLength: 24 });
   const go = n => { const m = t.make(); commit();
-    const pages = Array.from({ length: n }, (_, i) => { const c = t.make(); return { bg: c.bg, els: c.els, name: n > 1 ? `${slug(nm.value) || prefix}_${i + 1}` : '' }; });
+    const pages = Array.from({ length: n }, (_, i) => { const c = t.make(); return { bg: NEWBG || c.bg, els: c.els, name: n > 1 ? `${slug(nm.value) || prefix}_${i + 1}` : '' }; });
     adopt({ w: m.w, h: m.h, dpi: m.dpi, name: t.name, deco: m.deco, pages, cur: 0, batch: n > 1 ? { sizes: t.also || [], title: t.name } : undefined }); sel = null; dlg.close(); setMode('design'); fit(); };
   const one = el('button', { className: 'card pri2' }, el('b', { textContent: 'One design' }), el('small', { textContent: 'Make a single ' + m0.w + ' × ' + m0.h + ' picture' }));
   const many = el('button', { className: 'card pri2' }, el('b', { textContent: `A batch of ${noun}s` }), el('small', { textContent: 'Many pictures at this size, saved together and exported all at once' }));
@@ -702,7 +703,7 @@ function batchChooser(t, back, TC) {
     grid.textContent = ''; const fol = el('input', { value: slug(t.name.replace(/\(typical\)/i, '')).replace(/_/g, '-') + '-batch', maxLength: 40 }), ins = [];
     const list = el('div', { className: 'batchnames' }); for (let i = 1; i <= n; i++) { const inp = el('input', { value: `${slug(nm.value) || prefix}_${i}`, maxLength: 32, spellcheck: false }); ins.push(inp); list.append(el('label', {}, el('span', { textContent: String(i) }), inp)); }
     const make = () => { const m = t.make(); commit();
-      const pages = ins.map((inp, i) => { const c = t.make(); return { bg: c.bg, els: c.els, name: slug(inp.value) || `${prefix}_${i + 1}` }; });
+      const pages = ins.map((inp, i) => { const c = t.make(); return { bg: NEWBG || c.bg, els: c.els, name: slug(inp.value) || `${prefix}_${i + 1}` }; });
       adopt({ w: m.w, h: m.h, dpi: m.dpi, name: t.name, deco: m.deco, pages, cur: 0, batch: { sizes: t.also || [], title: t.name, folder: fol.value.trim() || (noun + '-batch'), noun, alsoOff: !!TC.alsoOff } }); sel = null; dlg.close(); setMode('design'); fit(); };
     grid.append(el('h4', { className: 'tgroup', textContent: t.name + ' · name your batch' }), el('p', { className: 'hint', textContent: 'Name the folder your batch is saved in, then give each ' + what + ' its name. The name becomes its file name (lowercase letters, numbers and _). You can change any of them later.' }),
       el('label', { className: 'batchfolder' }, 'Folder name ', fol), list, el('p', {}, el('button', { textContent: '← Back', onclick: () => batchChooser(t, back) }), ' ', el('button', { className: 'pri', textContent: 'Create the batch', onclick: make })));
@@ -711,7 +712,17 @@ function batchChooser(t, back, TC) {
   grid.append(el('h4', { className: 'tgroup', textContent: t.name }), el('p', { className: 'hint', textContent: t.note || '' }), el('div', { className: 'batchpick' }, one, many), opts, el('p', {}, bk));
 }
 function make(w, h, dpi) { commit(); newDoc(w, h, dpi); dlg.close(); setMode('design'); fit(); }
-$('#new').onclick = () => dlg.showModal();
+function bgBar() { // 'Canvas colour' strip at the bottom of the New design window
+  const bar = $('#newbg'), L = window.SMA_LOOK, sw = (L && L.swatches) || [], mkb = (cls, txt, bg, fn, title) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls + (NEWBG === fn.v ? ' on' : ''); b.title = title || txt || ''; if (bg) b.style.background = bg; b.textContent = txt || ''; b.onclick = () => { NEWBG = fn.v; bgBar(); }; return b; };
+  bar.replaceChildren(Object.assign(document.createElement('b'), { textContent: 'Canvas colour' }),
+    mkb('nb-opt', 'As designed (white)', '', { v: null }),
+    ...['#ffffff', '#f5ecd9', '#d9d9d9', '#808080', '#1b1c22', '#000000'].map(c => mkb('nb-sw', '', c, { v: c }, c)),
+    mkb('nb-opt', 'See-through', '', { v: 'transparent' }));
+  const more = document.createElement('details'), sm = document.createElement('summary'); sm.textContent = 'More colours'; const g = document.createElement('div'); g.className = 'pc-sw';
+  sw.forEach(c => g.append(mkb('', '', c, { v: c }, c)));
+  const any = document.createElement('input'); any.type = 'color'; any.value = /^#[0-9a-f]{6}$/i.test(NEWBG || '') ? NEWBG : '#ffffff'; any.title = 'Any colour'; any.oninput = () => { NEWBG = any.value; bar.querySelectorAll('.on').forEach(x => x.classList.remove('on')); };
+  more.append(sm, g, Object.assign(document.createElement('label'), { textContent: 'Any colour ' }, {}), any); more.querySelector('label').append(); bar.append(more); if (NEWBG && sw.includes(NEWBG)) more.open = true; }
+$('#new').onclick = () => { bgBar(); dlg.showModal(); };
 $('#newclose').onclick = () => dlg.close();
 buildDialog();
 

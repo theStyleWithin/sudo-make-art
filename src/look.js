@@ -179,5 +179,5 @@ function render(body) {
   drawAll();
 }
 (window.SMA_SETTINGS_TABS = window.SMA_SETTINGS_TABS || []).push({ id: 'look', label: 'Look', render });
-window.SMA_LOOK = { get: () => S, repaint: paint, reset: () => { S = blank(); save(); } };
+window.SMA_LOOK = { swatches: SWATCHES, get: () => S, repaint: paint, reset: () => { S = blank(); save(); } };
 })();
