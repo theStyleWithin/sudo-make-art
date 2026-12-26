@@ -42,7 +42,7 @@ const save = V => { try { localStorage.setItem(KEY(V.key), JSON.stringify({ z: V
 const baseZone = z => z === 'bottom2' ? 'bottom' : z;
 ready.forEach(V => {
   load(V);
-  V.P.forEach(p => { p.edge = document.createElement('div'); p.edge.className = 'md-edge'; p.edge.title = 'Hold and drag to stretch this panel. Double-click to put its size back.'; p.grip = document.createElement('div'); p.grip.className = 'md-grip'; p.grip.textContent = '⠿'; p.grip.title = 'Hold and drag onto another side to move this panel. Right-click for more.';
+  V.P.forEach(p => { p.edge = document.createElement('div'); p.edge.className = 'md-edge'; p.edge.title = 'Pull this arrow tab like a drawer to stretch the panel. Double-click to put its size back.'; p.grip = document.createElement('div'); p.grip.className = 'md-grip'; p.grip.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M23 5.5V20c0 2.2-1.8 4-4 4h-7.3c-1.08 0-2.1-.43-2.85-1.19L1 14.83s1.26-1.23 1.3-1.25c.22-.19.49-.29.79-.29.22 0 .42.06.6.16.04.01 4.31 2.46 4.31 2.46V4c0-.83.67-1.5 1.5-1.5S11 3.17 11 4v7h1V1.5c0-.83.67-1.5 1.5-1.5S15 .67 15 1.5V11h1V2.5c0-.83.67-1.5 1.5-1.5S19 1.67 19 2.5V11h1V5.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5z"/></svg>'; p.grip.title = 'Hold this hand tab and drag: the panel pops out. Let go over another panel to swap places. Right-click for more.';
     p.node.after(p.edge, p.grip); p.node.classList.add('md-p'); p.node.dataset.kind = p.kind; });
   V.centerEl.classList.add('md-c'); if (V.pad) V.rootEl.classList.add('md-pad');
 });
@@ -58,14 +58,11 @@ function apply(V) {
 function sync() { const on = wide(); ready.forEach(V => { const act = on && document.body.classList.contains(V.mode); if (act !== V.rootEl.classList.contains('md-on')) { V.rootEl.classList.toggle('md-on', act); if (act) apply(V); else V.P.forEach(p => { ['width', 'height', 'gridArea'].forEach(k => { p.node.style[k] = ''; }); }); } }); }
 new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] }); window.addEventListener('resize', sync);
 
-// ---------- stretching ----------
-ready.forEach(V => V.P.forEach(p => { let drag = null;
-  p.edge.addEventListener('pointerdown', ev => { if (ev.button) return; const r = p.node.getBoundingClientRect(); drag = { z: baseZone(V.z[p.id]), x: ev.clientX, y: ev.clientY, w: r.width, h: r.height }; p.edge.setPointerCapture(ev.pointerId); document.body.classList.add('dd-stretch'); ev.preventDefault(); });
-  p.edge.addEventListener('pointermove', ev => { if (!drag) return; const z = drag.z, v = vert(z); let n = v ? drag.w + (z === 'left' ? ev.clientX - drag.x : drag.x - ev.clientX) : drag.h + (z === 'top' ? ev.clientY - drag.y : drag.y - ev.clientY);
-    n = Math.round(Math.max(v ? 150 : 34, Math.min((v ? innerWidth : innerHeight) * 0.6, n))); (V.size[p.id] = V.size[p.id] || {})[v ? 'v' : 'h'] = n; if (v) p.node.style.width = n + 'px'; else p.node.style.height = n + 'px'; });
-  const end = ev => { if (!drag) return; drag = null; document.body.classList.remove('dd-stretch'); try { p.edge.releasePointerCapture(ev.pointerId); } catch (e) { /* released */ } save(V); window.dispatchEvent(new Event('resize')); };
-  p.edge.addEventListener('pointerup', end); p.edge.addEventListener('pointercancel', end);
-  p.edge.addEventListener('dblclick', () => { const v = vert(baseZone(V.z[p.id])); if (V.size[p.id]) delete V.size[p.id][v ? 'v' : 'h']; save(V); apply(V); }); }));
+// ---------- stretching ---------- (same drawer feel as Design: see SMA_DRAWER in designdock.js)
+ready.forEach(V => V.P.forEach(p => SMA_DRAWER.bind(p.edge, { node: p.node, zone: () => baseZone(V.z[p.id]), min: v => v ? 150 : 34, max: v => (v ? innerWidth : innerHeight) * 0.6,
+  set: n => { if (vert(baseZone(V.z[p.id]))) p.node.style.width = n + 'px'; else p.node.style.height = n + 'px'; },
+  done: n => { const v = vert(baseZone(V.z[p.id])); (V.size[p.id] = V.size[p.id] || {})[v ? 'v' : 'h'] = n; save(V); },
+  reset: () => { const v = vert(baseZone(V.z[p.id])); if (V.size[p.id]) delete V.size[p.id][v ? 'v' : 'h']; save(V); apply(V); } })));
 
 // ---------- moving and swapping ----------
 const drops = document.createElement('div'); drops.id = 'md-drops'; drops.hidden = true; document.body.append(drops);
@@ -73,18 +70,21 @@ const zoneAt = (x, y) => { const W = innerWidth, H = innerHeight; if (y < H * 0.
 const slotsIn = (V, bz) => V.P.filter(q => baseZone(V.z[q.id]) === bz);
 function canGo(V, p, bz) { return p.allow.includes(bz); }
 function startDrag(V, p, ev0) {
-  const from = V.z[p.id], fb = baseZone(from); document.body.classList.add('dd-dragging'); drops.hidden = false; drops.textContent = ''; const boxes = {};
-  ALL.forEach(z => { const d = document.createElement('div'); d.className = 'dd-drop dd-d-' + z; const at = slotsIn(V, z), ok = canGo(V, p, z) || z === fb; d.textContent = z === fb ? 'Stay here' : !ok ? 'Not here' : at.length ? 'Swap with ' + at.map(q => q.name).join(' / ') : 'Move here'; d.classList.toggle('md-no', !ok); boxes[z] = d; drops.append(d); });
-  let over = null; const mv = ev => { const z = zoneAt(ev.clientX, ev.clientY); if (z !== over) { over = z; ALL.forEach(k => boxes[k].classList.toggle('on', k === z && !boxes[k].classList.contains('md-no'))); } };
-  const finish = ev => { window.removeEventListener('pointermove', mv, true); window.removeEventListener('pointerup', finish, true); window.removeEventListener('pointercancel', finish, true); window.removeEventListener('keydown', esc, true);
-    drops.hidden = true; document.body.classList.remove('dd-dragging'); const z = ev && ev.type === 'pointerup' ? zoneAt(ev.clientX, ev.clientY) : null;
-    if (z && z !== fb && canGo(V, p, z)) { const at = slotsIn(V, z); if (z === 'bottom' || !at.length) { // the bottom takes two panels: the new one goes to the free slot (or swaps if both are full)
-        const slot = z === 'bottom' ? (at.some(q => V.z[q.id] === 'bottom') ? 'bottom2' : 'bottom') : z, other = at.find(q => V.z[q.id] === slot);
-        if (other) { if (canGo(V, other, fb)) { V.z[other.id] = from; V.z[p.id] = slot; } else return; } else V.z[p.id] = slot; }
-      else { const q = at[0]; if (!canGo(V, q, fb)) return; V.z[q.id] = from; V.z[p.id] = z; }
-      save(V); apply(V); } };
-  const esc = e => { if (e.key === 'Escape') finish({ type: 'cancel' }); };
-  window.addEventListener('pointermove', mv, true); window.addEventListener('pointerup', finish, true); window.addEventListener('pointercancel', finish, true); window.addEventListener('keydown', esc, true); mv(ev0);
+  const from = V.z[p.id], fb = baseZone(from), W = innerWidth, H = innerHeight;
+  const strip = z => z === 'top' ? { left: 0, top: 0, right: W, bottom: H * 0.2 } : z === 'bottom' ? { left: 0, top: H * 0.8, right: W, bottom: H } : z === 'left' ? { left: 0, top: H * 0.2, right: W * 0.22, bottom: H * 0.8 } : { left: W * 0.78, top: H * 0.2, right: W, bottom: H * 0.8 };
+  const union = z => { const at = slotsIn(V, z).filter(q => q.node !== p.node && q.node.offsetParent !== null); if (!at.length) return null; const rs = at.map(q => q.node.getBoundingClientRect()); const l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top)), r2 = Math.max(...rs.map(r => r.right)), b2 = Math.max(...rs.map(r => r.bottom)); return { left: l, top: t, right: r2, bottom: b2 }; };
+  const box = q => ({ left: q.left, top: q.top, right: q.right, bottom: q.bottom, width: q.right - q.left, height: q.bottom - q.top });
+  const doDrop = z => { const at = slotsIn(V, z); if (z === 'bottom' || !at.length) { // the bottom takes two panels: the new one goes to the free slot (or swaps if both are full)
+      const slot = z === 'bottom' ? (at.some(q => V.z[q.id] === 'bottom') ? 'bottom2' : 'bottom') : z, other = at.find(q => V.z[q.id] === slot);
+      if (other) { if (canGo(V, other, fb)) { V.z[other.id] = from; V.z[p.id] = slot; } else return; } else V.z[p.id] = slot; }
+    else { const q = at[0]; if (!canGo(V, q, fb)) return; V.z[q.id] = from; V.z[p.id] = z; }
+    save(V); apply(V); };
+  SMA_POP.start({ el: p.node, x: ev0.clientX, y: ev0.clientY, stay: fb, hide: [p.edge, p.grip],
+    targets: () => ALL.filter(z => z !== 'bottom2' && z !== fb).map(z => { const at = slotsIn(V, z), ok = canGo(V, p, z), u = union(z);
+      return { key: z, ok, rect: box(u || strip(z)), label: !ok ? 'Not here' : at.length ? 'Swap with ' + at.map(q => q.name).join(' / ') : 'Move here' }; })
+      .concat([{ key: fb, ok: true, label: '', rect: box(p.node.previousElementSibling.getBoundingClientRect()) }]),
+    fallback: (x, y) => { for (const z of ['top', 'bottom', 'left', 'right']) { const q = strip(z); if (x >= q.left && x <= q.right && y >= q.top && y <= q.bottom) return z; } return null; },
+    flip: z => [...slotsIn(V, z).map(q => q.node), p.node], drop: doDrop });
 }
 const INTERACTIVE = 'button,input,select,textarea,label,a,summary,canvas,video,progress,[contenteditable],.md-edge,.md-grip,details,output';
 ready.forEach(V => V.P.forEach(p => {
