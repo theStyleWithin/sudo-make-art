@@ -1235,3 +1235,15 @@ body.dd-on .dd-z-top>.dd-edge::before{bottom:-13px;left:calc(50% + 4px);content:
 #hc-zt .hc-split::before,#hc-zb .hc-split::before{content:"\2195";left:calc(50% + 4px)}#hc-zt .hc-split::before{top:4px;border-radius:0 0 6px 6px}#hc-zb .hc-split::before{top:-10px;border-radius:6px 6px 0 0}
 #hc-main.locked .hc-hand,#hc-main.locked .hc-split::before{display:none}
 #hc-main.dragging .hc-hand{opacity:0}
+
+/* Home: the hand tab on every section (same tab and same pop-out as the panels everywhere else) */
+@media (min-width:821px){
+  body.hd-on .hd-sg{width:18px;height:36px;left:0;border-radius:0 6px 6px 0;opacity:.9;background:#3a3d4a;color:#cfd0d8;border:1px solid var(--line);border-left:0;box-sizing:border-box}
+  body.hd-on #home:hover .hd-sg{opacity:.9}body.hd-on .hd-sg:hover,body.hd-on .hd-sg.hd-lifted{background:var(--acc);color:#fff}
+  body.hd-drag .hd-sg{opacity:.9}
+  .hd-sec-lifted{position:relative;z-index:60;pointer-events:none;opacity:.96;filter:drop-shadow(0 14px 22px #000a);will-change:transform}
+  .hd-glide{position:relative;z-index:50}
+}
+/* a zoom/status chip moved into the top bottom-row must not leak into the other apps' screens */
+body:is([class*="-mode"],.app-soon) .dd-row>.dd-chip{display:none!important}
+body.hd-drag #home{overflow-x:hidden}
