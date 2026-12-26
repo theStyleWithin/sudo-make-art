@@ -54,19 +54,61 @@ const saveHid = () => { try { localStorage.setItem(HIDK, JSON.stringify([...hid]
 let hv = false; // true while looking at the hidden items
 const ancHid = fid => { for (let f = SMA.folders.of(fid), n = 0; f && n < 99; f = SMA.folders.of(f.parent), n++) if (hid.has('f:' + f.id)) return true; return false; };
 const toggleHide = key => { if (hid.has(key)) hid.delete(key); else hid.add(key); saveHid(); render(); };
+// the eye and the Hide / Show again menu entry: while looking at Hidden items only things you hid yourself can be shown again
+// (what is hidden only because its folder is hidden comes back with the folder)
+const canEye = key => !hv || hid.has(key);
+const hideItem = key => canEye(key) ? [{ label: hv ? 'Show again' : 'Hide', hint: '👁', fn: () => toggleHide(key) }] : [];
+// custom order (drag a card onto another): remembered on this device. r = Recents project ids, a = Assets keys (f:folder, s:asset, p:document)
+const ORDK = 'sma-home-order'; let ord = { r: [], a: [] };
+try { const o = JSON.parse(localStorage.getItem(ORDK) || '{}') || {}; ord = { r: Array.isArray(o.r) ? o.r : [], a: Array.isArray(o.a) ? o.a : [] }; } catch (e) { /* nothing saved */ }
+const saveOrd = () => { try { localStorage.setItem(ORDK, JSON.stringify(ord)); } catch (e) { /* storage blocked */ } };
+// new things come first (as before); things you placed keep the order you gave them
+const byOrder = (arr, keyOf, scope) => { const pos = new Map(ord[scope].map((k, i) => [k, i])); return [...arr.filter(x => !pos.has(keyOf(x))), ...arr.filter(x => pos.has(keyOf(x))).sort((a, b) => pos.get(keyOf(a)) - pos.get(keyOf(b)))]; };
+let dragRo = null, roEdge = null;
+const roClear = () => document.querySelectorAll('#home .ro-b,#home .ro-a').forEach(n => n.classList.remove('ro-b', 'ro-a'));
+window.addEventListener('dragend', () => { dragRo = null; roEdge = null; roClear(); });
+function reorderable(c, key, scope, isFolder) {
+  c.dataset.k = key; c.dataset.ro = scope; c.draggable = true;
+  c.addEventListener('dragstart', ev => { dragRo = { scope, key }; try { ev.dataTransfer.setData('text/sma-ro', scope); ev.dataTransfer.effectAllowed = 'move'; } catch (e) { /* ignore */ } });
+  // the middle of a folder card means "put it inside"; the two edges (and every other card) mean "put it before / after"
+  const zone = ev => { const r = c.getBoundingClientRect(), x = (ev.clientX - r.left) / Math.max(1, r.width); return isFolder && x > 0.28 && x < 0.72 ? null : x < 0.5 ? 'b' : 'a'; };
+  c.addEventListener('dragover', ev => {
+    if (!dragRo || dragRo.scope !== scope || dragRo.key === key) return;
+    const z = zone(ev); roClear();
+    if (!z) { if (roEdge === c) roEdge = null; return; }
+    ev.preventDefault(); roEdge = c; c.classList.remove('over'); c.classList.add('ro-' + z);
+  });
+  c.addEventListener('drop', ev => {
+    if (roEdge !== c || !dragRo) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const z = c.classList.contains('ro-a') ? 'a' : 'b', from = dragRo.key;
+    const keys = [...c.parentNode.children].map(n => n.dataset.k).filter(k => k && k !== from);
+    let i = keys.indexOf(key); if (i < 0) i = keys.length; if (z === 'a') i++;
+    keys.splice(i, 0, from);
+    ord[scope] = [...keys, ...ord[scope].filter(k => !keys.includes(k))]; saveOrd();
+    dragRo = null; roEdge = null; roClear(); setTimeout(() => { if (scope === 'r') render(); else renderAssets(); }, 0); // after the drag has fully ended
+  });
+}
 function eyeBtn(key) {
   const e = Object.assign(document.createElement('button'), { className: 'x eye', textContent: '👁', title: hv ? 'Show again (takes it out of Hidden items)' : 'Hide (moves it to Hidden items)' });
   e.onclick = ev => { ev.stopPropagation(); toggleHide(key); }; return e;
 }
 // right-click menu on any card: items = [{ label, fn, danger, disabled }, 'sep']
-function cardMenu(c, build) { c.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); if (window.SMA_CTX) SMA_CTX.show(ev.clientX, ev.clientY, build()); }); }
+function cardMenu(c, build) {
+  c.addEventListener('contextmenu', ev => {
+    ev.preventDefault(); ev.stopPropagation(); if (!window.SMA_CTX) return;
+    const it = build(), sc = c.dataset.ro;
+    if (sc && ord[sc].length) it.push('sep', { label: 'Reset order (newest first)', fn: () => { ord[sc] = []; saveOrd(); if (sc === 'r') render(); else renderAssets(); } });
+    SMA_CTX.show(ev.clientX, ev.clientY, it);
+  });
+}
 
 const ago = t => { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : s < 86400 ? Math.floor(s / 3600) + ' h ago' : Math.floor(s / 86400) + ' days ago'; };
 async function render() {
   try { items = await Store.list(); } catch (e) { items = []; }
   const q = $('#h-search').value.trim().toLowerCase(), ty = $('#h-type').value, grid = $('#h-grid');
   const projHidden = i => hid.has('p:' + i.id) || (i.type === 'write' && ancHid(docFolder(i.id)));
-  const list = items.filter(i => (!ty || i.type === ty) && (!q || (i.name || '').toLowerCase().includes(q)) && (hv ? projHidden(i) : !projHidden(i)));
+  const list = byOrder(items.filter(i => (!ty || i.type === ty) && (!q || (i.name || '').toLowerCase().includes(q)) && (hv ? projHidden(i) : !projHidden(i))), i => i.id, 'r');
   grid.textContent = ''; renderAssets();
   if (!list.length) grid.append(Object.assign(document.createElement('p'), { className: 'hint', textContent: items.length ? 'No projects match.' : (hv ? 'Nothing hidden here. Press the eye on a project to hide it.' : 'Nothing here yet. Start a new design or video and it will appear here.') }));
   list.forEach(i => {
@@ -78,8 +120,8 @@ async function render() {
     const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '🗑', title: 'Delete' });
     x.onclick = async ev => { ev.stopPropagation(); if (confirm(`Delete "${i.name || 'Untitled'}"? This cannot be undone.`)) { await Store.del(i.id); render(); } };
     const delP = async () => { if (confirm(`Delete "${i.name || 'Untitled'}"? This cannot be undone.`)) { hid.delete('p:' + i.id); saveHid(); delete docMap[i.id]; saveDocs(); await Store.del(i.id); render(); } };
-    cardMenu(c, () => [{ label: 'Open', fn: () => open(i.id) }, { label: hv ? 'Show again' : 'Hide', hint: '👁', fn: () => toggleHide('p:' + i.id) }, ...(i.type === 'write' ? ['sep', ...moveItems('d', i.id)] : []), 'sep', { label: 'Delete', hint: '🗑', danger: true, fn: delP }]);
-    c.onclick = () => open(i.id); c.append(t, n, m, eyeBtn('p:' + i.id), x); grid.append(c);
+    cardMenu(c, () => [{ label: 'Open', fn: () => open(i.id) }, ...hideItem('p:' + i.id), ...(i.type === 'write' ? ['sep', ...moveItems('d', i.id)] : []), 'sep', { label: 'Delete', hint: '🗑', danger: true, fn: delP }]);
+    c.onclick = () => open(i.id); c.append(t, n, m, ...(canEye('p:' + i.id) ? [eyeBtn('p:' + i.id)] : []), x); reorderable(c, i.id, 'r', false); grid.append(c);
   });
 }
 async function open(id) {
@@ -105,6 +147,7 @@ function adrop(n, target) {
   n.addEventListener('dragover', ev => { if (![...ev.dataTransfer.types].some(t => t === 'text/sma-source' || t === 'text/sma-folder' || t === 'text/sma-doc')) return; ev.preventDefault(); n.classList.add('over'); });
   n.addEventListener('dragleave', () => n.classList.remove('over'));
   n.addEventListener('drop', ev => {
+    if (roEdge === n) return; // dropped on the edge of a folder card: that is a reorder (handled by the card itself)
     n.classList.remove('over'); const sid = ev.dataTransfer.getData('text/sma-source'), fid = ev.dataTransfer.getData('text/sma-folder'), did = ev.dataTransfer.getData('text/sma-doc');
     if (!sid && !fid && !did) return; ev.preventDefault(); ev.stopPropagation();
     if (did) putDoc(did, target); else if (sid) F().moveSource(sid, target); else F().moveFolder(fid, target);
@@ -144,37 +187,41 @@ function renderAssets() {
   const all = SMA.getSources(), allF = F().all();
   // while searching or filtering, look through every folder; otherwise show one folder at a time
   const srcHid = a => hid.has('s:' + a.id) || ancHid(a.folder), docHid = i => hid.has('p:' + i.id) || ancHid(docFolder(i.id)), fldHid = f => hid.has('f:' + f.id) || ancHid(f.parent);
-  const hvRoot = hv && !acur; // the top of Hidden items: everything you hid, in one list
-  const shown = (eff, exp) => !hv ? !eff : searching ? eff : acur ? true : exp, place = f => searching || hvRoot || (F().valid(f) || null) === acur;
-  const list = all.filter(a => (!ty || a.kind === ty) && (!q || (a.name || '').toLowerCase().includes(q)) && shown(srcHid(a), hid.has('s:' + a.id)) && place(a.folder)).sort((a, b) => b.added - a.added);
-  const docs = ty && ty !== 'doc' ? [] : items.filter(i => i.type === 'write' && (!q || (i.name || '').toLowerCase().includes(q)) && shown(docHid(i), hid.has('p:' + i.id)) && place(docFolder(i.id)));
+  // Hidden items follows the same folders as Home: a folder that is not hidden stays in Home and also shows up here, holding only the things hidden inside it
+  const under = (fid, anc) => { for (let f = F().of(fid), n = 0; f && n < 99; f = F().of(f.parent), n++) if (f.id === anc) return true; return false; };
+  const hasHidIn = fid => all.some(s => hid.has('s:' + s.id) && under(s.folder, fid)) || allF.some(g => hid.has('f:' + g.id) && under(g.parent, fid)) || items.some(i => i.type === 'write' && hid.has('p:' + i.id) && under(docFolder(i.id), fid));
+  const fldIn = f => fldHid(f) || hasHidIn(f.id);
+  const shown = eff => hv ? eff : !eff, place = f => searching || (F().valid(f) || null) === acur;
+  const list = all.filter(a => (!ty || a.kind === ty) && (!q || (a.name || '').toLowerCase().includes(q)) && shown(srcHid(a)) && place(a.folder)).sort((a, b) => b.added - a.added);
+  const docs = ty && ty !== 'doc' ? [] : items.filter(i => i.type === 'write' && (!q || (i.name || '').toLowerCase().includes(q)) && shown(docHid(i)) && place(docFolder(i.id)));
   if (ty === 'doc') list.length = 0;
-  const subs = searching ? [] : allF.filter(f => (hvRoot ? hid.has('f:' + f.id) : (F().valid(f.parent) || null) === acur && shown(fldHid(f), hid.has('f:' + f.id)))).sort((a, b) => a.name.localeCompare(b.name));
+  const subs = searching ? [] : allF.filter(f => (F().valid(f.parent) || null) === acur && (hv ? fldIn(f) : !fldHid(f))).sort((a, b) => a.name.localeCompare(b.name));
   abar.querySelector('#h-anew').hidden = searching || hv;
   if (!searching && (acur || allF.length)) { // the path back up, only once there are folders
     const chain = []; for (let f = F().of(acur), n = 0; f && n < 99; f = F().of(f.parent), n++) chain.unshift(f);
     [{ id: null, name: hv ? 'Hidden items' : 'Assets' }, ...chain].forEach((f, i, arr) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = f.name; b.className = 'crumb' + (i === arr.length - 1 ? ' on' : ''); b.onclick = () => { acur = f.id; renderAssets(); }; adrop(b, f.id); acrumbs.append(b); if (i < arr.length - 1) acrumbs.append(' › '); });
   }
-  if (!list.length && !subs.length && !docs.length) { agrid.append(Object.assign(document.createElement('p'), { className: 'hint', textContent: searching ? 'No assets match.' : hv && !acur ? 'Nothing hidden here. Press the eye on an asset to hide it.' : acur ? 'This folder is empty. Drag assets or folders here.' : all.length ? 'No assets here.' : 'Nothing saved yet. Pictures, video, sound and fonts you add to Sources, and text you save with Text Grab, show up here for later.' })); return; }
+  if (!list.length && !subs.length && !docs.length) { agrid.append(Object.assign(document.createElement('p'), { className: 'hint', textContent: searching ? 'No assets match.' : hv ? 'Nothing hidden here. Press the eye on an asset to hide it.' : acur ? 'This folder is empty. Drag assets or folders here.' : all.length ? 'No assets here.' : 'Nothing saved yet. Pictures, video, sound and fonts you add to Sources, and text you save with Text Grab, show up here for later.' })); return; }
+  const cards = []; // [key, card, isFolder] - sorted by your custom order, then added to the grid
   subs.forEach(f => {
     const c = document.createElement('div'); c.className = 'card2 fld'; c.draggable = true; c.title = f.name + ' (click to open, drag to move)';
     c.ondragstart = ev => { ev.dataTransfer.setData('text/sma-folder', f.id); ev.dataTransfer.effectAllowed = 'move'; };
     const t = document.createElement('div'); t.className = 'thumb'; t.textContent = '📁';
-    const count = all.filter(x => x.folder === f.id && (hv || !srcHid(x))).length + allF.filter(x => x.parent === f.id && (hv || !fldHid(x))).length + items.filter(i => i.type === 'write' && docFolder(i.id) === f.id && (hv || !docHid(i))).length;
+    const count = all.filter(x => x.folder === f.id && shown(srcHid(x))).length + allF.filter(x => x.parent === f.id && (hv ? fldIn(x) : !fldHid(x))).length + items.filter(i => i.type === 'write' && docFolder(i.id) === f.id && shown(docHid(i))).length;
     let n;
     if (arenaming === f.id) { n = document.createElement('input'); n.value = f.name; n.className = 'rn'; n.maxLength = 60;
       const done = ok => { if (arenaming !== f.id) return; arenaming = null; if (ok) F().rename(f.id, n.value); else renderAssets(); };
       n.onkeydown = ev => { if (ev.key === 'Enter') done(true); else if (ev.key === 'Escape') done(false); ev.stopPropagation(); }; n.onblur = () => done(true); n.onclick = ev => ev.stopPropagation(); setTimeout(() => { n.focus(); n.select(); }, 0); }
     else { n = Object.assign(document.createElement('b'), { textContent: f.name }); n.ondblclick = ev => { ev.stopPropagation(); arenaming = f.id; renderAssets(); }; }
-    const m = Object.assign(document.createElement('small'), { textContent: 'Folder · ' + count + (count === 1 ? ' item' : ' items') });
+    const m = Object.assign(document.createElement('small'), { textContent: 'Folder · ' + count + (hv && !fldHid(f) ? ' hidden in it' : count === 1 ? ' item' : ' items') });
     const r = Object.assign(document.createElement('button'), { className: 'x r', textContent: '✎', title: 'Rename folder' }); r.onclick = ev => { ev.stopPropagation(); arenaming = f.id; renderAssets(); };
     const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '🗑', title: 'Delete folder (its contents move up; nothing in it is deleted)' }); x.onclick = ev => { ev.stopPropagation(); delF(); };
     const delF = () => { if (hid.has('f:' + f.id) || ancHid(f.id)) { // what was hidden inside stays hidden when the folder goes
       all.forEach(s => { if (F().valid(s.folder) === f.id) hid.add('s:' + s.id); }); allF.forEach(g => { if ((F().valid(g.parent) || null) === f.id) hid.add('f:' + g.id); }); items.forEach(i => { if (i.type === 'write' && docFolder(i.id) === f.id) hid.add('p:' + i.id); }); }
     for (const i of items) if (i.type === 'write' && docFolder(i.id) === f.id) { if (f.parent) docMap[i.id] = f.parent; else delete docMap[i.id]; } saveDocs(); hid.delete('f:' + f.id); saveHid(); F().remove(f.id); };
-    cardMenu(c, () => [{ label: 'Open folder', fn: () => { acur = f.id; renderAssets(); } }, { label: 'Rename', fn: () => { arenaming = f.id; renderAssets(); } }, { label: hv ? 'Show again' : 'Hide', hint: '👁', fn: () => toggleHide('f:' + f.id) }, 'sep', ...moveItems('f', f.id), 'sep', { label: 'Delete folder', hint: '🗑', danger: true, fn: delF }]);
-    const ey = (hv && acur) ? null : eyeBtn('f:' + f.id);
-    c.onclick = () => { if (arenaming !== f.id) { acur = f.id; renderAssets(); } }; adrop(c, f.id); c.append(t, n, m, r, ...(ey ? [ey] : []), x); agrid.append(c);
+    cardMenu(c, () => [{ label: 'Open folder', fn: () => { acur = f.id; renderAssets(); } }, { label: 'Rename', fn: () => { arenaming = f.id; renderAssets(); } }, ...hideItem('f:' + f.id), 'sep', ...moveItems('f', f.id), 'sep', { label: 'Delete folder', hint: '🗑', danger: true, fn: delF }]);
+    const ey = canEye('f:' + f.id) ? eyeBtn('f:' + f.id) : null;
+    c.onclick = () => { if (arenaming !== f.id) { acur = f.id; renderAssets(); } }; adrop(c, f.id); c.append(t, n, m, r, ...(ey ? [ey] : []), x); cards.push(['f:' + f.id, c, true]);
   });
   list.forEach(a => {
     const c = document.createElement('div'); c.className = 'card2'; c.draggable = true; const t = document.createElement('div'); t.className = 'thumb';
@@ -187,9 +234,9 @@ function renderAssets() {
     const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '🗑', title: 'Remove from assets' });
     x.onclick = async ev => { ev.stopPropagation(); if (confirm(`Remove "${a.name}" from your assets?`)) SMA.delSource(a.id); };
     const useA = () => { if (a.kind === 'image') SMA.setMode('design'); SMA.useSource(a); };
-    cardMenu(c, () => [{ label: 'Use', fn: useA }, { label: hv ? 'Show again' : 'Hide', hint: '👁', fn: () => toggleHide('s:' + a.id) }, 'sep', ...moveItems('s', a.id), 'sep', { label: 'Remove from assets', hint: '🗑', danger: true, fn: () => { if (confirm(`Remove "${a.name}" from your assets?`)) { hid.delete('s:' + a.id); saveHid(); SMA.delSource(a.id); } } }]);
-    const ey = (hv && acur) ? null : eyeBtn('s:' + a.id);
-    c.onclick = useA; c.append(t, n, m, ...(ey ? [ey] : []), x); agrid.append(c);
+    cardMenu(c, () => [{ label: 'Use', fn: useA }, ...hideItem('s:' + a.id), 'sep', ...moveItems('s', a.id), 'sep', { label: 'Remove from assets', hint: '🗑', danger: true, fn: () => { if (confirm(`Remove "${a.name}" from your assets?`)) { hid.delete('s:' + a.id); saveHid(); SMA.delSource(a.id); } } }]);
+    const ey = canEye('s:' + a.id) ? eyeBtn('s:' + a.id) : null;
+    c.onclick = useA; c.append(t, n, m, ...(ey ? [ey] : []), x); cards.push(['s:' + a.id, c, false]);
   });
   docs.forEach(i => {
     const c = document.createElement('div'); c.className = 'card2'; c.draggable = true; c.title = (i.name || 'Untitled') + ' (document: click to open, drag into a folder)';
@@ -199,10 +246,11 @@ function renderAssets() {
     const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '🗑', title: 'Delete this document' });
     x.onclick = async ev => { ev.stopPropagation(); if (confirm(`Delete "${i.name || 'Untitled'}"? This cannot be undone.`)) { delete docMap[i.id]; saveDocs(); await Store.del(i.id); render(); } };
     const delD = async () => { if (confirm(`Delete "${i.name || 'Untitled'}"? This cannot be undone.`)) { delete docMap[i.id]; saveDocs(); hid.delete('p:' + i.id); saveHid(); await Store.del(i.id); render(); } };
-    cardMenu(c, () => [{ label: 'Open', fn: () => open(i.id) }, { label: hv ? 'Show again' : 'Hide', hint: '👁', fn: () => toggleHide('p:' + i.id) }, 'sep', ...moveItems('d', i.id), 'sep', { label: 'Delete', hint: '🗑', danger: true, fn: delD }]);
-    const ey = (hv && acur) ? null : eyeBtn('p:' + i.id);
-    c.onclick = () => open(i.id); c.append(t, n, m, ...(ey ? [ey] : []), x); agrid.append(c);
+    cardMenu(c, () => [{ label: 'Open', fn: () => open(i.id) }, ...hideItem('p:' + i.id), 'sep', ...moveItems('d', i.id), 'sep', { label: 'Delete', hint: '🗑', danger: true, fn: delD }]);
+    const ey = canEye('p:' + i.id) ? eyeBtn('p:' + i.id) : null;
+    c.onclick = () => open(i.id); c.append(t, n, m, ...(ey ? [ey] : []), x); cards.push(['p:' + i.id, c, false]);
   });
+  byOrder(cards, k => k[0], 'a').forEach(([k, c, fl]) => { reorderable(c, k, 'a', fl); agrid.append(c); });
 }
 agrid.addEventListener('dragover', ev => { if ([...ev.dataTransfer.types].includes('text/sma-doc')) { ev.preventDefault(); agrid.classList.add('over'); } });
 agrid.addEventListener('dragleave', ev => { if (!agrid.contains(ev.relatedTarget)) agrid.classList.remove('over'); });
