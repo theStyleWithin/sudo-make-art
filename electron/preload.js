@@ -120,7 +120,7 @@ contextBridge.exposeInMainWorld('sma', {
   },
   printer: { job: (html, opts) => ipcRenderer.invoke('printer:job', html, opts) },
   writepdf: { render: (html, opts) => ipcRenderer.invoke('writepdf:render', html, opts) },
-  savefiles: { save: (files, title) => ipcRenderer.invoke('savefiles:save', files, title) },
+  savefiles: { save: (files, title, folder) => ipcRenderer.invoke('savefiles:save', files, title, folder) },
   vnpack: { build: (platform, name, json) => ipcRenderer.invoke('vnpack:build', platform, name, json) },
   gamepack: {
     status: () => ipcRenderer.invoke('gamepack:status'),
