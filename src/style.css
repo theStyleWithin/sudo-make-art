@@ -1212,3 +1212,18 @@ body.dd-on .dd-z-top>.dd-edge::before{bottom:-13px;left:calc(50% + 4px);content:
 .md-on .md-grip[data-z=top]{margin-bottom:-18px;transform:translateX(-22px);width:36px;height:18px;border-radius:0 0 6px 6px}.md-on .md-grip[data-z=bottom]{margin-top:-18px;transform:translateX(-22px);width:36px;height:18px;border-radius:6px 6px 0 0}
 .md-on .md-edge[data-z=left]::before{right:-13px;top:calc(50% + 4px);border-radius:0 6px 6px 0}.md-on .md-edge[data-z=right]::before{left:-13px;top:calc(50% + 4px);border-radius:6px 0 0 6px}
 .md-on .md-edge[data-z=top]::before,.md-on .md-edge[data-z=bottom]::before{width:36px;height:18px;left:calc(50% + 4px);content:"\2195"}.md-on .md-edge[data-z=top]::before{bottom:-13px;border-radius:0 0 6px 6px}.md-on .md-edge[data-z=bottom]::before{top:-13px;border-radius:6px 6px 0 0}
+
+/* Sudo Make Live: the same two tabs as everywhere else - a hand tab on every panel (drag it out) and an arrow tab on every side (pull it like a drawer) */
+.hc-dock{position:relative;overflow:visible}
+:where(.hc-dock)>:where(*:not(.hc-hand)){overflow:clip}
+.hc-hand,.hc-split::before{display:grid;place-items:center;position:absolute;z-index:6;box-sizing:border-box;background:#2f2f2f;color:#cfcfcf;border:1px solid #444;touch-action:none}
+.hc-split::before{content:"\2194";font:700 12px/1 system-ui,sans-serif;pointer-events:none;transition:background .12s,color .12s}
+.hc-hand{cursor:grab;opacity:.9}.hc-hand:hover,.hc-split:hover::before,.hc-split.on::before{background:var(--hc-y);color:#111;border-color:var(--hc-y)}
+#hc-zl .hc-hand,#hc-zr .hc-hand,#hc-zl .hc-split::before,#hc-zr .hc-split::before{width:18px;height:36px}
+#hc-zt .hc-hand,#hc-zb .hc-hand,#hc-zt .hc-split::before,#hc-zb .hc-split::before{width:36px;height:18px}
+#hc-zl .hc-hand{right:-18px;top:calc(50% - 40px);border-radius:0 6px 6px 0}#hc-zr .hc-hand{left:-18px;top:calc(50% - 40px);border-radius:6px 0 0 6px}
+#hc-zt .hc-hand{bottom:-18px;left:calc(50% - 40px);border-radius:0 0 6px 6px}#hc-zb .hc-hand{top:-18px;left:calc(50% - 40px);border-radius:6px 6px 0 0}
+#hc-zl .hc-split::before{left:4px;top:calc(50% + 4px);border-radius:0 6px 6px 0}#hc-zr .hc-split::before{left:-10px;top:calc(50% + 4px);border-radius:6px 0 0 6px}
+#hc-zt .hc-split::before,#hc-zb .hc-split::before{content:"\2195";left:calc(50% + 4px)}#hc-zt .hc-split::before{top:4px;border-radius:0 0 6px 6px}#hc-zb .hc-split::before{top:-10px;border-radius:6px 6px 0 0}
+#hc-main.locked .hc-hand,#hc-main.locked .hc-split::before{display:none}
+#hc-main.dragging .hc-hand{opacity:0}
