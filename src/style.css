@@ -1104,3 +1104,16 @@ body.dd-dragging{user-select:none;cursor:grabbing}body.dd-stretch{user-select:no
 .dd-float button.on{background:var(--accent,#8b5cf6);color:#fff}
 /* a single pinned button: no bar in the way, just the button sitting where it was put; the handle shows on hover */
 body.dd-on .dd-float.dd-solo{background:#272932cc;padding:0 4px 4px;border-radius:12px}.dd-solo .dd-fgrip{opacity:0;transition:opacity .12s}.dd-solo:hover .dd-fgrip{opacity:1}
+/* tool button shapes (src/btnshape.js, Settings > Tool buttons) */
+body[data-btnshape=circle] #tools button[data-add],body[data-btnshape=circle] #tools button[data-tool],body[data-btnshape=circle] #tools button[id^=tool-],body[data-btnshape=circle] #tools button[data-panel],body[data-btnshape=circle] .dd-fbtn{border-radius:50%}
+body[data-btnshape=octagon] #tools button,body[data-btnshape=octagon] .dd-fbtn{clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}
+body[data-btnshape=hexagon] #tools button,body[data-btnshape=hexagon] .dd-fbtn{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+body[data-btnshape=circle] #tools button,body[data-btnshape=octagon] #tools button,body[data-btnshape=hexagon] #tools button{width:52px;height:52px;flex:none;padding:0;justify-content:center}
+body[data-btnshape=circle] #tools button{border-radius:50%}
+body[data-btnshape] #tools button small,body[data-btnshape] .dd-fbtn small{font-size:9px}
+body[data-btnshape=octagon] #tools button,body[data-btnshape=octagon] .dd-fbtn,body[data-btnshape=hexagon] #tools button,body[data-btnshape=hexagon] .dd-fbtn{background:#3a3d4a;border-color:transparent}
+body[data-btnshape=octagon] #tools button.on,body[data-btnshape=hexagon] #tools button.on,body[data-btnshape=octagon] .dd-fbtn.on,body[data-btnshape=hexagon] .dd-fbtn.on{background:var(--accent,#8b5cf6)}
+body[data-btnshape=hexagon] #tools button small,body[data-btnshape=hexagon] .dd-fbtn small{display:none}
+.bs-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}.bs-opt{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border:1px solid var(--line);border-radius:10px;cursor:pointer}.bs-opt.on{border-color:var(--acc);background:#8b5cf61a}.bs-opt input{position:absolute;opacity:0;pointer-events:none}
+.bs-sample{width:56px;height:56px;background:#3a3d4a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}.bs-sample i{font-style:normal;font-size:20px;line-height:1}.bs-sample small{font-size:9px;opacity:.7}
+.bs-sample[data-shape=square]{border-radius:6px}.bs-sample[data-shape=circle]{border-radius:50%}.bs-sample[data-shape=octagon]{clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}.bs-sample[data-shape=hexagon]{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}.bs-sample[data-shape=hexagon] small{display:none}
