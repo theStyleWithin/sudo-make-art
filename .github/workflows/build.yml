@@ -8,6 +8,10 @@ on:
         description: 'Publish a GitHub release for the version in package.json'
         type: boolean
         default: false
+      title:
+        description: 'Optional words after the version in the release title'
+        type: string
+        default: ''
 
 jobs:
   linux:
@@ -98,7 +102,7 @@ jobs:
         with:
           tag_name: v${{ steps.ver.outputs.v }}
           target_commitish: ${{ github.sha }}
-          name: Sudo Make Art v${{ steps.ver.outputs.v }}
+          name: Sudo Make Art v${{ steps.ver.outputs.v }}${{ inputs.title && format(' · {0}', inputs.title) || '' }}
           generate_release_notes: true
           draft: false
           files: artifacts/**/*
