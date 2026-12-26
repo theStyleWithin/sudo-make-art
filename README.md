@@ -18,8 +18,8 @@ It started as an offline alternative to Canva: a design editor you own, with no 
 
 *The home screen: projects from every mode, side by side. Screenshots in this README are of the real app, with sample content made for it (see [docs/screenshots](docs/screenshots/README.md)).*
 
-## What's new in 0.11.0
-Make it yours, and arrange it your way. Everything below is in the [0.11.0 release](https://github.com/theStyleWithin/sudo-make-art/releases/tag/v0.11.0).
+## What's new in 0.11.0: the app itself is now the art
+**Customize it! It's yours!** Colour it, arrange it, make it look like you. Everything below is in the [0.11.0 release](https://github.com/theStyleWithin/sudo-make-art/releases/tag/v0.11.0).
 
 - **Modular panels everywhere.** Side panels in Design, Video, Convert, Trim, Live, Manga, Pixels, Tiles, Music, Games, Visual Novel, CAD, House, Write, Avatar, VTuber and TCG can be swapped between sides and edges with the **hand tab** (drag to swap) and the **arrow tab** (slide a panel in and out). Home is modular too, and you can drag Recents and Assets into the order you like. It is remembered.
 - **Your own colours.** Settings > **Look**: ten themes, your own colours, a different colour per mode, glow, see-through panels and a background picture. Any single panel can have its own colour: **108 colours, 24 gradients**, any colour you pick, and its own see-through slider. Right-click a panel's hand tab.
