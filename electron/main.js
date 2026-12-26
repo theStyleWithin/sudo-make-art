@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Menu, ipcMain, session } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, session, protocol } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -8,6 +8,7 @@ const projects = require('./projects');
 const convert = require('./convert');
 const vconvert = require('./vconvert');
 const vtrim = require('./vtrim');
+const linkedfiles = require('./linkedfiles');
 const atrim = require('./atrim');
 const live = require('./live');
 const steam = require('./steam');
@@ -34,6 +35,12 @@ const housemodels = require('./housemodels');
 const freesounds = require('./freesounds');
 const path = require('path');
 
+// Electron keeps only the LAST registerSchemesAsPrivileged call, so every private address the app uses is declared here, once.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'sma-rt', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: 'sma-media', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+  { scheme: 'sma-file', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+]);
 const root = path.join(__dirname, '..');
 const indexUrl = require('url').pathToFileURL(path.join(root, 'index.html')).href;
 
@@ -128,6 +135,7 @@ projects.register();
 convert.register();
 vconvert.register();
 vtrim.register();
+linkedfiles.register();
 atrim.register();
 live.register();
 steam.register();

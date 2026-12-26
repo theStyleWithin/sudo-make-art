@@ -59,7 +59,7 @@ async function readAndShow(root) {
 // ---------- export my Sudo Make Art profile ----------
 const LS_KEYS = ['sma-live', 'sma.stripMeta', 'sma-folders', 'sma.signatures', 'sma-app'];
 async function exportProfile() {
-  const { dlg, check, field, para } = UI(), srcs = window.SMA.getSources(), libSize = srcs.reduce((n, s) => n + (s.blob ? s.blob.size : 0), 0), chans = live().getChannels();
+  const { dlg, check, field, para } = UI(), srcs = window.SMA.getSources(), libSize = srcs.reduce((n, s) => n + window.SMA.sizeOf(s), 0), chans = live().getChannels();
   const o = { prefs: true, live: true, channels: true, keys: false, library: false, pass: '' };
   dlg({ title: 'Export my Sudo Make Art profile', wide: true, buttons: [{ label: 'Export…', primary: true, fn: async d => {
     if (o.keys && (!o.channels || !chans.length)) o.keys = false; if (o.keys && o.pass.length < 4) { toast('Choose a password of at least 4 characters for the stream keys.'); return false; }
@@ -69,7 +69,7 @@ async function exportProfile() {
       if (o.prefs || o.live) { prof.storage = {}; for (const k of LS_KEYS) { if (k === 'sma-live' && !o.live) continue; if (k !== 'sma-live' && !o.prefs && k !== 'sma-folders') continue; if (k === 'sma-folders' && !o.library) continue; const v = localStorage.getItem(k); if (v != null) prof.storage[k] = v; } }
       if (o.live) prof.parts.push('live'); if (o.prefs) { prof.parts.push('prefs'); try { prof.tray = await window.sma.tray.prefs(); delete prof.tray.supported; } catch (e) {} }
       if (o.channels && chans.length) { prof.parts.push('channels'); prof.channels = chans.map(c => ({ id: c.id, name: c.name, type: c.type, url: c.url, user: c.user, enabled: !!c.enabled })); if (o.keys) { prof.parts.push('keys'); prof.sealedKeys = await api.seal(JSON.stringify(chans.map(c => ({ id: c.id, key: c.key, pass: c.pass }))), o.pass); } }
-      if (o.library) { prof.parts.push('library'); prof.library = []; for (const s of srcs) { if (!s.blob) continue; const path = 'library/' + s.id; files.push({ name: path, data: new Uint8Array(await s.blob.arrayBuffer()) }); prof.library.push({ id: s.id, name: s.name, kind: s.kind, type: s.blob.type, folder: s.folder || null, fontName: s.fontName, file: path }); } }
+      if (o.library) { prof.parts.push('library'); prof.library = []; for (const s of srcs) { if (!s.blob || s.missing) continue; const path = 'library/' + s.id; files.push({ name: path, data: new Uint8Array(await window.SMA.bytesOf(s)) }); prof.library.push({ id: s.id, name: s.name, kind: s.kind, type: s.blob.type, folder: s.folder || null, fontName: s.fontName, file: path }); } }
       files.unshift({ name: 'profile.json', data: new TextEncoder().encode(JSON.stringify(prof)) });
       const blob = makeZip(files), saved = await api.save('my-sudo-make-art-profile.smaprofile', await blob.arrayBuffer());
       if (saved) toast('Profile saved: ' + saved + (o.keys ? '' : ' (no stream keys in it)')); } catch (e) { toast('Could not export: ' + clean(e)); }

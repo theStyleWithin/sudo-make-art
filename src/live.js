@@ -7,6 +7,7 @@
 // switched-on channel and to the recording (electron/live.js).
 (() => {
 'use strict';
+const SMA_mediaURL = (s, el) => window.SMA.mediaURL(s, el); // a library file's address that works for copies and for files left where they are
 const api = window.sma && window.sma.live, $ = s => document.querySelector(s);
 if (!api) return;
 $('#mode-live').hidden = false;
@@ -137,7 +138,7 @@ function playMusic(i) {
   st.music.i = (i + lib.length) % lib.length; const s = lib[st.music.i]; ensureAudio(); save();
   if (!music.el) { music.el = el('audio', {}); music.el.onended = () => { const last = !st.music.shuffle && st.music.i === musicLib().length - 1; if (st.music.loop === 'one') playMusic(st.music.i); else if (st.music.loop === 'off' && last) { music.el.currentTime = 0; renderMusic(); } else playMusic(musicNext(1)); }; for (const ev of ['timeupdate', 'loadedmetadata', 'play', 'pause', 'ended']) music.el.addEventListener(ev, musicTick);
     const sn = actx.createMediaElementSource(music.el); music.gain = actx.createGain(); music.an = actx.createAnalyser(); music.an.fftSize = 512; music.gain.gain.value = st.music.vol; sn.connect(music.gain); music.gain.connect(music.an); music.gain.connect(mixDest); music.gain.connect(actx.destination); }
-  music.el.src = URL.createObjectURL(s.blob); music.el.play().catch(() => {}); mixer(); sidebar(); renderMusic();
+  music.el.src = SMA_mediaURL(s, music.el); music.el.play().catch(() => {}); mixer(); sidebar(); renderMusic();
 }
 function stopMusic() { if (music.el) { music.el.pause(); music.el.removeAttribute('src'); } mixer(); sidebar(); renderMusic(); }
 function musicToggle() { const lib = musicLib(); if (!lib.length) return musicDialog(); if (!music.el || !music.el.getAttribute('src')) return playMusic(st.music.i); if (music.el.paused) music.el.play().catch(() => {}); else music.el.pause(); }
@@ -148,8 +149,8 @@ function libSrc(id) { return window.SMA.getSources().find(s => s.id === id); }
 async function runtime(it) {
   if (rt.has(it.id)) return rt.get(it.id); const r = { el: null, stream: null, err: '' }; rt.set(it.id, r);
   try {
-    if (it.kind === 'image') { const s = libSrc(it.src); if (!s) throw new Error('This picture is no longer in Sources'); const im = new Image(); im.src = URL.createObjectURL(s.blob); await im.decode(); r.el = im; }
-    else if (it.kind === 'media') { const s = libSrc(it.src); if (!s) throw new Error('This file is no longer in Sources'); const v = el('video', { loop: !!it.loop, playsInline: true, src: URL.createObjectURL(s.blob) }); await v.play().catch(() => {}); r.el = v;
+    if (it.kind === 'image') { const s = libSrc(it.src); if (!s) throw new Error('This picture is no longer in Sources'); const im = new Image(); im.src = SMA_mediaURL(s, im); await im.decode(); r.el = im; }
+    else if (it.kind === 'media') { const s = libSrc(it.src); if (!s) throw new Error('This file is no longer in Sources'); const v = el('video', { loop: !!it.loop, playsInline: true }); v.src = SMA_mediaURL(s, v); await v.play().catch(() => {}); r.el = v;
       ensureAudio(); const sn = actx.createMediaElementSource(v), g = actx.createGain(); g.gain.value = it.vol ?? 1; sn.connect(g); g.connect(mixDest); r.gain = g; }
     else if (it.kind === 'screen' || it.kind === 'camera') {
       if (it.kind === 'screen' && !it.sourceId) throw new Error('Choose a screen or window');
@@ -355,7 +356,7 @@ function addDialog() {
 function libraryPicker(kind, done) {
   dlg({ title: kind === 'image' ? 'Choose a picture' : 'Choose a video or sound file', buttons: [{ label: 'Cancel' }], wide: true, body: box => { const g = el('div', { className: 'hc-grid' }), add = el('button', { textContent: '+ Add a file from this computer…', className: 'hc-mini' });
     const fill = () => { g.textContent = ''; const l = window.SMA.getSources().filter(s => kind === 'image' ? s.kind === 'image' : (s.kind === 'video' || s.kind === 'audio')); if (!l.length) g.textContent = 'Nothing in Sources yet.';
-      l.forEach(s => { const b = el('button', { className: 'hc-tile', title: s.name }); if (s.kind === 'image') b.append(el('img', { src: URL.createObjectURL(s.blob) })); else b.append(el('div', { className: 'hc-ico', textContent: s.kind === 'video' ? '▶' : '♪' })); b.append(el('small', { textContent: s.name })); b.onclick = () => { document.getElementById('hcdlg')?.remove(); done(s); }; g.append(b); }); };
+      l.forEach(s => { const b = el('button', { className: 'hc-tile', title: s.name }); if (s.kind === 'image') b.append(el('img', { src: window.SMA.thumbURL(s) })); else b.append(el('div', { className: 'hc-ico', textContent: s.kind === 'video' ? '▶' : '♪' })); b.append(el('small', { textContent: s.name })); b.onclick = () => { document.getElementById('hcdlg')?.remove(); done(s); }; g.append(b); }); };
     add.onclick = () => { const f = $('#file'); f.accept = kind === 'image' ? 'image/*' : 'video/*,audio/*'; f.multiple = true; f.value = ''; f.onchange = async () => { await window.SMA.addFiles([...f.files]); f.multiple = false; fill(); }; f.click(); };
     box.append(add, g); fill(); } });
 }
@@ -365,7 +366,7 @@ function commitAdd(t, x) {
   else if (t.id === 'screen') addItem({ kind: 'screen', name, sourceId: x.src.id });
   else if (t.id === 'vtuber') addItem({ kind: 'vtuber', name, cfg: x.cfg() });
   else if (t.id === 'mic' || t.id === 'sys') { const a = t.id === 'sys' ? { id: uid(), name, kind: 'desk', source: x.device(), vol: 1, mute: false } : { id: uid(), name, device: x.device(), vol: 1, mute: false }; st.audio.push(a); save(); mixer(); if (status.live) openInput(a); }
-  else if (t.id === 'image') { const s = x.src, u = URL.createObjectURL(s.blob), im = new Image(); im.onload = () => { const it = addItem({ kind: 'image', name, src: s.id }); fitItem(it, im.naturalWidth, im.naturalHeight); URL.revokeObjectURL(u); }; im.src = u; }
+  else if (t.id === 'image') { const s = x.src, im = new Image(), u = SMA_mediaURL(s, im); im.onload = () => { const it = addItem({ kind: 'image', name, src: s.id }); fitItem(it, im.naturalWidth, im.naturalHeight); URL.revokeObjectURL(u); }; im.src = u; }
   else if (t.id === 'media') { const it = addItem({ kind: 'media', name, src: x.src.id, loop: true, vol: 1 }); const tm = setInterval(() => { const r = rt.get(it.id); if (r && r.el && r.el.videoWidth) { fitItem(it, r.el.videoWidth, r.el.videoHeight); clearInterval(tm); } else if (r && r.err) clearInterval(tm); }, 200); }
   else if (t.id === 'text') addItem({ kind: 'text', name, text: x.text(), size: Math.round(canvas.height / 10), color: '#ffffff', font: 'Arial', bold: true, stroke: true, x: canvas.width * 0.1, y: canvas.height * 0.4 });
   else if (t.id === 'color') addItem({ kind: 'color', name, color: x.color(), x: 0, y: 0, w: canvas.width, h: canvas.height });

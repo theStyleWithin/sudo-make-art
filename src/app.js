@@ -478,17 +478,52 @@ const idb = () => new Promise((res, rej) => { const r = indexedDB.open('sudo-mak
   r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 async function dbDo(mode, fn) { const db = await idb(); return new Promise((res, rej) => { const q = fn(db.transaction('sources', mode).objectStore('sources')); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
 let sources = [], thumbURLs = [];
-async function loadSources() { try { sources = (await dbDo('readonly', st => st.getAll())).sort((a, b) => a.added - b.added); } catch (e) { sources = []; } renderSources(); }
+async function loadSources() { try { sources = (await dbDo('readonly', st => st.getAll())).sort((a, b) => a.added - b.added); } catch (e) { sources = []; } renderSources(); await hydrateLinked(); renderSources(); }
+// Linked files (desktop): a file dragged or picked in from the computer is NOT copied. The library keeps its path and reads it from there
+// (electron/linkedfiles.js). Files with no place on disk (a screenshot you took, a trimmed clip made here) are still kept as copies.
+const LK = () => window.sma && window.sma.linked;
+const BIG = 200 * 1048576; // linked files bigger than this are not read into memory when the app starts; they stream from disk when used
+const isLinked = r => !!(r && r.path && LK() && !r.missing);
+const sizeOf = r => r.size != null ? r.size : (r.blob ? r.blob.size : 0);
 async function addSource(file, meta, folder = null) {
   const kind = kindOf(file); if (!kind) return null;
-  const dup = sources.find(x => x.name === file.name && x.blob.size === file.size); if (dup) return dup; // already in the library
-  const rec = { id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: file.name, kind, blob: file, added: Date.now(), folder, ...(meta && typeof meta.fontName === 'string' ? { fontName: meta.fontName.slice(0, 80) } : {}) };
-  try { await dbDo('readwrite', st => st.put(rec)); } catch (e) { alert('Could not save to the local library: ' + e.message); }
+  const L = LK(), path = L ? L.pathFor(file) : '';
+  const dup = sources.find(x => (path && x.path === path) || (x.name === file.name && sizeOf(x) === file.size)); if (dup) return dup; // already in the library
+  const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), extra = meta && typeof meta.fontName === 'string' ? { fontName: meta.fontName.slice(0, 80) } : {};
+  let rec = null;
+  if (path) { const st = await L.link(id, path); if (st) rec = { id, name: file.name, kind, blob: file, path, size: st.size, mtime: st.mtime, added: Date.now(), folder, ...extra }; }
+  if (!rec) rec = { id, name: file.name, kind, blob: file, size: file.size, added: Date.now(), folder, ...extra };
+  const { blob, ...stored } = rec; // a linked record is saved without the file itself
+  try { await dbDo('readwrite', st => st.put(rec.path ? stored : rec)); } catch (e) { alert('Could not save to the local library: ' + e.message); }
   sources.push(rec); renderSources(); return rec;
 }
-async function delSource(id) { try { await dbDo('readwrite', st => st.delete(id)); } catch (e) {} sources = sources.filter(s => s.id !== id); renderSources(); }
+async function delSource(id) { try { await dbDo('readwrite', st => st.delete(id)); } catch (e) {} if (LK()) LK().unlink(id); sources = sources.filter(s => s.id !== id); renderSources(); }
+// after a restart: tell the main process where each linked file is, and read the small ones into memory (the big ones stream when used)
+async function hydrateLinked() {
+  const L = LK(); if (!L) return;
+  const todo = sources.filter(r => r.path && !r.blob);
+  const one = async r => {
+    const st = await L.link(r.id, r.path);
+    if (!st) { r.missing = true; r.blob = new Blob([]); return; }
+    r.size = st.size; r.missing = false;
+    if (st.size > BIG) { r.blob = new Blob([]); r.big = true; return; }
+    try { const rs = await fetch(L.url(r.id), { cache: 'no-store' }); if (!rs.ok) throw new Error('gone'); r.blob = await rs.blob(); } catch (e) { r.missing = true; r.blob = new Blob([]); }
+  };
+  for (let i = 0; i < todo.length; i += 8) await Promise.all(todo.slice(i, i + 8).map(one));
+}
+// ways to read a library file that work for copies and linked files alike
+const thumbURL = r => isLinked(r) ? LK().url(r.id) : URL.createObjectURL(r.blob);
+function mediaURL(r, el) { if (isLinked(r)) { if (el) el.crossOrigin = 'anonymous'; return LK().url(r.id); } return URL.createObjectURL(r.blob); }
+async function bytesOf(r) { if (isLinked(r) && (r.big || !r.blob || !r.blob.size)) { const rs = await fetch(LK().url(r.id), { cache: 'no-store' }); if (!rs.ok) throw new Error('The file is not at ' + r.path + ' any more.'); return rs.arrayBuffer(); } return r.blob.arrayBuffer(); }
+async function sliceOf(r, a, b) { if (isLinked(r) && r.big) { const rs = await fetch(LK().url(r.id), { headers: { Range: 'bytes=' + a + '-' + (b - 1) }, cache: 'no-store' }); if (!rs.ok && rs.status !== 206) throw new Error('The file is not at ' + r.path + ' any more.'); return rs.arrayBuffer(); } return r.blob.slice(a, b).arrayBuffer(); }
+async function ensureBlob(r) { if (r.big) { r.blob = await (await fetch(LK().url(r.id), { cache: 'no-store' })).blob(); r.big = false; } return r.blob; }
+// the file moved or was renamed: pick it again and the library follows
+function relinkSource(r) {
+  const f = $('#file'); f.accept = ''; f.value = ''; f.onchange = async () => { const file = f.files[0], L = LK(); if (!file || !L) return; const p = L.pathFor(file), st = p && await L.link(r.id, p); if (!st) { alert('Could not use that file.'); return; }
+    r.path = p; r.size = st.size; r.mtime = st.mtime; r.missing = false; r.big = false; r.blob = file; r.name = file.name; const { blob, ...stored } = r; try { await dbDo('readwrite', x => x.put(stored)); } catch (e) {} renderSources(); }; f.click();
+}
 const smaSubs = [];
-window.SMA = { addSourceRec: (file, meta, folder) => addSource(file, meta, folder), FONT_ACCEPT, ext: { doc: () => doc, zoom: () => zoom, pt, mk, el, commit, render, find, select: id => { sel = id; render(); }, selected: () => sel && find(sel), add: e => { commit(); doc.els.push(e); sel = e.id; render(); return e; }, remove: id => { doc.els = doc.els.filter(x => x.id !== id); if (sel === id) sel = null; }, svg }, render: () => render(), cssFamily, buildPDF, makeZip, addImageBlob: b => readImage(b), selectedImage: () => { const e = sel && find(sel); return e && e.type === 'image' ? { src: e.src, w: e.nw || e.w, h: e.nh || e.h } : null; }, getSources: () => sources, useSource: sr => useSource(sr), delSource: id => delSource(id), addFiles: (fs, meta) => ingest(fs, false, meta), addFilesIn: (fs, folder) => ingest(fs, false, undefined, folder), subscribe: fn => smaSubs.push(fn), download: (n, b) => download(n, b), cleanSVG: () => cleanSVG(), deco: () => doc.deco || '', size: () => ({ w: doc.w, h: doc.h }), docName: () => doc.name || '' };
+window.SMA = { addSourceRec: (file, meta, folder) => addSource(file, meta, folder), thumbURL, mediaURL, bytesOf, sliceOf, ensureBlob, sizeOf, relinkSource, isLinked, FONT_ACCEPT, ext: { doc: () => doc, zoom: () => zoom, pt, mk, el, commit, render, find, select: id => { sel = id; render(); }, selected: () => sel && find(sel), add: e => { commit(); doc.els.push(e); sel = e.id; render(); return e; }, remove: id => { doc.els = doc.els.filter(x => x.id !== id); if (sel === id) sel = null; }, svg }, render: () => render(), cssFamily, buildPDF, makeZip, addImageBlob: b => readImage(b), selectedImage: () => { const e = sel && find(sel); return e && e.type === 'image' ? { src: e.src, w: e.nw || e.w, h: e.nh || e.h } : null; }, getSources: () => sources, useSource: sr => useSource(sr), delSource: id => delSource(id), addFiles: (fs, meta) => ingest(fs, false, meta), addFilesIn: (fs, folder) => ingest(fs, false, undefined, folder), subscribe: fn => smaSubs.push(fn), download: (n, b) => download(n, b), cleanSVG: () => cleanSVG(), deco: () => doc.deco || '', size: () => ({ w: doc.w, h: doc.h }), docName: () => doc.name || '' };
 // ---------- source folders (a tree you make yourself; files and folders can be dragged into any folder) ----------
 let folders = []; try { folders = JSON.parse(localStorage.getItem('sma-folders') || '[]'); } catch (e) {}
 let curFolder = null, renamingFolder = null;
@@ -572,14 +607,14 @@ function renderSources() {
     d.onclick = ev => { if (renamingFolder === f.id || pickTile('f:' + f.id, ev)) return; curFolder = f.id; renderSources(); }; dropTarget(d, f.id); box.append(d);
   });
   files.forEach(sr => {
-    const d = document.createElement('div'); d.className = 'src'; d.title = sr.name; d.draggable = true; d.dataset.key = 's:' + sr.id;
+    const d = document.createElement('div'); d.className = 'src'; d.title = sr.path ? sr.name + '\n' + sr.path + (sr.missing ? '\n(not found)' : '') : sr.name; d.draggable = true; d.dataset.key = 's:' + sr.id;
     d.ondragstart = ev => startDrag(ev, 's:' + sr.id, sr.id, 'text/sma-source');
     if (sr.kind === 'font') d.append(Object.assign(document.createElement('div'), { className: 'ico', textContent: 'Aa', title: 'A font you added. Pick it in the font list of any text.' }));
     else if (sr.kind === 'image' || sr.kind === 'video') {
-      const u = URL.createObjectURL(sr.blob); thumbURLs.push(u);
+      const u = thumbURL(sr); thumbURLs.push(u);
       const m = document.createElement(sr.kind === 'image' ? 'img' : 'video'); m.src = u + (sr.kind === 'video' ? '#t=0.1' : ''); m.muted = true; m.preload = 'metadata'; m.draggable = false; d.append(m);
     } else d.append(Object.assign(document.createElement('div'), { className: 'ico', textContent: sr.kind === 'text' ? '📝' : '♪' }));
-    const n = document.createElement('small'); n.textContent = sr.name; d.append(n);
+    const n = document.createElement('small'); n.textContent = (sr.missing ? '⚠ ' : '') + sr.name; d.append(n);
     const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = 'Remove from library';
     x.onclick = ev => { ev.stopPropagation(); delSource(sr.id); }; d.append(x);
     d.onclick = ev => { if (!pickTile('s:' + sr.id, ev)) useSource(sr); };
