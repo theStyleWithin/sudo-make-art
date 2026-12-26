@@ -226,15 +226,15 @@ function renderAssets() {
   list.forEach(a => {
     const c = document.createElement('div'); c.className = 'card2'; c.draggable = true; const t = document.createElement('div'); t.className = 'thumb';
     c.ondragstart = ev => { ev.dataTransfer.setData('text/sma-source', a.id); ev.dataTransfer.effectAllowed = 'move'; };
-    if (a.kind === 'image' || a.kind === 'video') { const u = URL.createObjectURL(a.blob); aurls.push(u); const m = document.createElement(a.kind === 'image' ? 'img' : 'video'); m.src = u + (a.kind === 'video' ? '#t=0.1' : ''); m.muted = true; m.preload = 'metadata'; m.draggable = false; t.append(m); }
+    if (a.kind === 'image' || a.kind === 'video') { const u = SMA.thumbURL(a); aurls.push(u); const m = document.createElement(a.kind === 'image' ? 'img' : 'video'); m.src = u + (a.kind === 'video' ? '#t=0.1' : ''); m.muted = true; m.preload = 'metadata'; m.draggable = false; t.append(m); }
     else if (a.kind === 'text') { t.className += ' txt'; t.textContent = '📝'; a.blob.slice(0, 400).text().then(x => { const p = document.createElement('div'); p.className = 'atxt'; p.textContent = x.trim().slice(0, 160); t.textContent = ''; t.append(p); }).catch(() => {}); }
     else t.textContent = a.kind === 'font' ? 'Aa' : '♪';
     const n = Object.assign(document.createElement('b'), { textContent: a.name || 'Untitled' });
-    const m = Object.assign(document.createElement('small'), { textContent: (akind[a.kind] || 'File') + ' · ' + ago(a.added) });
+    const m = Object.assign(document.createElement('small'), { textContent: a.missing ? '⚠ File not found' : (akind[a.kind] || 'File') + ' · ' + ago(a.added) }); if (a.path) c.title = (a.name || '') + '\n' + a.path + (a.missing ? '\n(not found: right-click to find it again)' : '\n(kept where it is; not copied)');
     const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '🗑', title: 'Remove from assets' });
-    x.onclick = async ev => { ev.stopPropagation(); if (confirm(`Remove "${a.name}" from your assets?`)) SMA.delSource(a.id); };
+    x.onclick = async ev => { ev.stopPropagation(); if (confirm(`Remove "${a.name}" from your assets?` + (a.path ? ' The file on your computer is not touched.' : ''))) SMA.delSource(a.id); };
     const useA = () => { if (a.kind === 'image') SMA.setMode('design'); SMA.useSource(a); };
-    cardMenu(c, () => [{ label: 'Use', fn: useA }, ...hideItem('s:' + a.id), 'sep', ...moveItems('s', a.id), 'sep', { label: 'Remove from assets', hint: '🗑', danger: true, fn: () => { if (confirm(`Remove "${a.name}" from your assets?`)) { hid.delete('s:' + a.id); saveHid(); SMA.delSource(a.id); } } }]);
+    cardMenu(c, () => [{ label: 'Use', fn: useA }, ...(a.path ? [{ label: 'Show in its folder', hint: '📂', disabled: !!a.missing, fn: () => window.sma.linked.reveal(a.path) }, { label: a.missing ? 'Find the file again…' : 'Point to a different file…', fn: () => SMA.relinkSource(a) }] : []), ...hideItem('s:' + a.id), 'sep', ...moveItems('s', a.id), 'sep', { label: 'Remove from assets', hint: '🗑', danger: true, fn: () => { if (confirm(`Remove "${a.name}" from your assets?` + (a.path ? ' The file on your computer is not touched.' : ''))) { hid.delete('s:' + a.id); saveHid(); SMA.delSource(a.id); } } }]);
     const ey = canEye('s:' + a.id) ? eyeBtn('s:' + a.id) : null;
     c.onclick = useA; c.append(t, n, m, ...(ey ? [ey] : []), x); cards.push(['s:' + a.id, c, false]);
   });

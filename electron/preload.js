@@ -4,6 +4,8 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 // The only native capabilities exposed to the page: fast video export, projects, and the local AI engine bridge.
 const on = (channel, cb) => { const h = (e, d) => cb(d); ipcRenderer.on(channel, h); return () => ipcRenderer.removeListener(channel, h); };
 contextBridge.exposeInMainWorld('sma', {
+  // linked assets: files stay where they are; the library only remembers the path (electron/linkedfiles.js)
+  linked: { pathFor: f => { try { return webUtils.getPathForFile(f); } catch (e) { return ''; } }, link: (id, p) => ipcRenderer.invoke('files:link', id, p), unlink: id => ipcRenderer.invoke('files:unlink', id), reveal: p => ipcRenderer.invoke('files:reveal', p), url: id => 'sma-file://l/' + encodeURIComponent(id) },
   fonts: () => ipcRenderer.invoke('fonts:system'),
   exportVideo: {
     start: p => ipcRenderer.invoke('vexport:start', p),

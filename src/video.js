@@ -60,7 +60,7 @@ function probe(id) { // read duration/dimensions once per source
   if (meta.has(id)) return Promise.resolve(meta.get(id));
   const s = src(id); if (!s) return Promise.resolve({ duration: 5, w: 0, h: 0 });
   return new Promise(res => {
-    const u = URL.createObjectURL(s.blob);
+    const u = SMA.mediaURL(s);
     const done = m => { URL.revokeObjectURL(u); meta.set(id, m); res(m); };
     if (s.kind === 'image') { const i = new Image(); i.onload = () => done({ duration: 5, w: i.width, h: i.height }); i.onerror = () => done({ duration: 5, w: 0, h: 0 }); i.src = u; return; }
     const el = document.createElement(s.kind === 'audio' ? 'audio' : 'video'); el.preload = 'metadata';
@@ -85,8 +85,8 @@ function wire(m) { // connect an element to the graph once the audio context exi
 function mediaFor(c) {
   let m = media.get(c.id); if (m) return m;
   const s = src(c.src); if (!s) return null;
-  if (c.kind === 'image' || c.kind === 'overlay') { const el = new Image(); const url = URL.createObjectURL(s.blob); el.onload = () => { if (!playing) draw(); }; el.src = url; m = { el, url }; }
-  else { const el = document.createElement(c.kind === 'audio' ? 'audio' : 'video'); const url = URL.createObjectURL(s.blob);
+  if (c.kind === 'image' || c.kind === 'overlay') { const el = new Image(); const url = SMA.mediaURL(s, el); el.onload = () => { if (!playing) draw(); }; el.src = url; m = { el, url }; }
+  else { const el = document.createElement(c.kind === 'audio' ? 'audio' : 'video'); const url = SMA.mediaURL(s, el);
     el.src = url; el.preload = 'auto'; el.playsInline = true; el.onseeked = el.onloadeddata = () => { if (!playing) draw(); };
     m = { el, url }; wire(m); }
   media.set(c.id, m); return m;
@@ -320,7 +320,7 @@ function renderBin() {
   files.forEach(s => {
     const d = document.createElement('div'); d.className = 'src'; d.title = s.name; d.draggable = true;
     d.ondragstart = ev => { ev.dataTransfer.setData('text/sma-source', s.id); ev.dataTransfer.effectAllowed = 'copyMove'; };
-    if (s.kind === 'image' || s.kind === 'video') { const u = URL.createObjectURL(s.blob); binUrls.push(u); const m = document.createElement(s.kind === 'image' ? 'img' : 'video'); m.src = u + (s.kind === 'video' ? '#t=0.1' : ''); m.muted = true; m.preload = 'metadata'; m.draggable = false; d.append(m); }
+    if (s.kind === 'image' || s.kind === 'video') { const u = SMA.thumbURL(s); binUrls.push(u); const m = document.createElement(s.kind === 'image' ? 'img' : 'video'); m.src = u + (s.kind === 'video' ? '#t=0.1' : ''); m.muted = true; m.preload = 'metadata'; m.draggable = false; d.append(m); }
     else d.append(Object.assign(document.createElement('div'), { className: 'ico', textContent: s.kind === 'audio' ? '♪' : '📝' }));
     d.append(Object.assign(document.createElement('small'), { textContent: s.name })); d.onclick = () => addFromSource(s.id);
     if (s.kind === 'image') { const ov = Object.assign(document.createElement('button'), { className: 'x', textContent: 'Overlay', title: 'Place this image on top of the video (for a logo or watermark)' }); ov.onclick = ev => { ev.stopPropagation(); addOverlay(s.id); }; d.append(ov); }
@@ -479,7 +479,7 @@ async function mixAudio(dur) { // the whole soundtrack, rendered without playing
   for (const c of project.clips) {
     if (!hasMedia(c) || (c.kind === 'video' && c.mute)) continue; const s = src(c.src); if (!s) continue;
     let buf = cache.get(c.src);
-    if (buf === undefined) { try { buf = await oac.decodeAudioData(await s.blob.arrayBuffer()); } catch (e) { buf = null; } cache.set(c.src, buf); } // null: file has no audio
+    if (buf === undefined) { try { buf = await oac.decodeAudioData(await SMA.bytesOf(s)); } catch (e) { buf = null; } cache.set(c.src, buf); } // null: file has no audio
     if (!buf) continue;
     const node = oac.createBufferSource(), gain = oac.createGain(); node.buffer = buf; node.playbackRate.value = spd(c);
     const n = Math.max(2, Math.ceil(c.dur * 50)), curve = new Float32Array(n); for (let i = 0; i < n; i++) { const x = c.start + c.dur * i / (n - 1); curve[i] = (c.vol ?? 1) * fadeAt(c, x) * transGain(c, x); }
@@ -508,7 +508,7 @@ async function fastExport() {
     const extracted = new Set(), sent = new Set(); exportFrames = new Map(); const pending = new Map();
     for (const c of project.clips.filter(k => k.kind === 'video')) {
       const s = src(c.src); if (!s) continue; const key = 's' + c.src.replace(/[^A-Za-z0-9]/g, '').slice(0, 40);
-      if (!sent.has(key)) { sent.add(key); for (let off = 0; off < s.blob.size; off += 32 * 1048576) { banner(`Preparing ${s.name}…`, true); await X.srcChunk(id, key, off, await s.blob.slice(off, off + 32 * 1048576).arrayBuffer()); if (cancelFlag) break; } }
+      if (!sent.has(key)) { sent.add(key); for (let off = 0; off < SMA.sizeOf(s); off += 32 * 1048576) { banner(`Preparing ${s.name}…`, true); await X.srcChunk(id, key, off, await SMA.sliceOf(s, off, off + 32 * 1048576)); if (cancelFlag) break; } }
       if (cancelFlag) break;
       await X.extract(id, { clipKey: c.id.replace(/[^A-Za-z0-9]/g, ''), srcKey: key, ss: c.in, len: c.dur * spd(c), fps: fps / spd(c), w: project.w, h: project.h }); extracted.add(c.id);
     }

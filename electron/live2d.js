@@ -11,7 +11,7 @@ const URL_ = process.env.SMA_L2D_URL || 'https://cubism.live2d.com/sdk-web/cubis
 const LICENSE = 'https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html';
 const dir = () => { const d = path.join(process.env.SMA_RUNTIME_DIR || app.getPath('userData'), 'runtimes'); fs.mkdirSync(d, { recursive: true }); return d; };
 const file = () => path.join(dir(), 'live2dcubismcore.min.js'), okFile = () => path.join(dir(), 'live2d-accepted.json');
-protocol.registerSchemesAsPrivileged([{ scheme: 'sma-rt', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+// (the sma-rt scheme is registered together with the others in main.js: Electron keeps only the LAST registerSchemesAsPrivileged call)
 
 function status() { let installed = false, size = 0, accepted = null; try { const st = fs.statSync(file()); size = st.size; installed = st.isFile() && size > 100000; } catch (e) {} try { accepted = JSON.parse(fs.readFileSync(okFile(), 'utf8')).at; } catch (e) {} return { installed, size, accepted, license: LICENSE, url: URL_ }; }
 async function download(accepted) {

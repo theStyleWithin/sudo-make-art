@@ -12,7 +12,7 @@ const metaFlags = require('./metaflags');
 const { pathToFileURL } = require('url');
 const { ff, probe, ffmpegPath, VIDEO_EXT, fail } = require('./vconvert');
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'sma-media', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+// (the sma-media scheme is registered together with the others in main.js: Electron keeps only the LAST registerSchemesAsPrivileged call)
 const clamp = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
 const files = new Map();                     // token -> { path, name, info, keyframes, temp }
 let current = null, tempDir = null, job = null, kfProc = null;
