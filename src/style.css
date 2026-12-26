@@ -1029,3 +1029,45 @@ body.hc-dragging{user-select:none;cursor:grabbing}
 #newgrid .batchnames{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;max-height:46vh;overflow:auto;padding:4px}
 #newgrid .batchnames label{display:flex;align-items:center;gap:6px}#newgrid .batchnames label span{width:24px;text-align:right;opacity:.5}#newgrid .batchnames input,#newgrid .batchfolder input{padding:6px 8px;flex:1;min-width:0}
 #newgrid .batchfolder{grid-column:1/-1;display:flex;align-items:center;gap:8px;max-width:420px}#batchdlg label{display:flex;gap:8px;align-items:center}#batchdlg input[type=text],#batchdlg #bx-folder{padding:6px 8px;flex:1}
+/* Design mode: movable, stretchable panels (src/designdock.js). Outside Design mode (or on a phone) the wrappers vanish and nothing changes. */
+.dd-dock{display:contents}.dd-edge,.dd-grip{display:none}
+#dd-drops{position:fixed;inset:0;z-index:200;pointer-events:none}.dd-drop{position:absolute;display:grid;place-items:center;background:#8b5cf622;border:2px dashed #8b5cf688;color:#fff;font-weight:700;text-shadow:0 1px 4px #000}.dd-drop.on{background:#8b5cf666;border-style:solid}
+.dd-d-top{left:0;right:0;top:0;height:22%}.dd-d-bottom{left:0;right:0;bottom:0;height:22%}.dd-d-left{left:0;top:22%;bottom:22%;width:22%}.dd-d-right{right:0;top:22%;bottom:22%;width:22%}
+body.dd-dragging{user-select:none;cursor:grabbing}body.dd-stretch{user-select:none}
+@media (min-width:821px){
+  body.dd-on{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto}
+  body.dd-on main{display:contents}
+  body.dd-on .rsz{display:none}
+  body.dd-on #stage{grid-area:2/2/3/3;min-width:0;min-height:0}
+  body.dd-on .dd-dock{display:flex;position:relative;background:var(--panel);min-width:0;min-height:0;overflow:hidden}
+  body.dd-on .dd-dock>*:not(.dd-edge):not(.dd-grip){min-width:0;min-height:0}
+  body.dd-on .dd-z-top{grid-area:1/1/2/4;border-bottom:1px solid var(--line)}body.dd-on .dd-z-bottom{grid-area:3/1/4/4;border-top:1px solid var(--line)}
+  body.dd-on .dd-z-left{grid-area:2/1/3/2;border-right:1px solid var(--line)}body.dd-on .dd-z-right{grid-area:2/3/3/4;border-left:1px solid var(--line)}
+  body.dd-on .dd-v{flex-direction:column}body.dd-on .dd-h{flex-direction:column}
+  body.dd-on .dd-dock>*:not(.dd-edge):not(.dd-grip){border:0;flex:1 1 auto}
+  /* the edge that faces the picture is the drawer handle; the grip sits in its middle */
+  body.dd-on .dd-edge{display:block;position:absolute;z-index:6;touch-action:none}
+  body.dd-on .dd-edge:hover,body.dd-stretch .dd-edge{background:var(--acc)}
+  body.dd-on .dd-z-left>.dd-edge{top:0;bottom:0;right:0;width:6px;cursor:col-resize}body.dd-on .dd-z-right>.dd-edge{top:0;bottom:0;left:0;width:6px;cursor:col-resize}
+  body.dd-on .dd-z-top>.dd-edge{left:0;right:0;bottom:0;height:6px;cursor:row-resize}body.dd-on .dd-z-bottom>.dd-edge{left:0;right:0;top:0;height:6px;cursor:row-resize}
+  body.dd-on .dd-grip{display:grid;place-items:center;position:absolute;z-index:7;background:#3a3d4a;color:#cfd0d8;border:1px solid var(--line);font-size:11px;line-height:1;opacity:.55;cursor:grab;touch-action:none}
+  body.dd-on .dd-dock:hover>.dd-grip,body.dd-dragging .dd-grip{opacity:1}.dd-grip:hover{background:var(--acc)!important;color:#fff}
+  body.dd-on .dd-z-left>.dd-grip{right:0;top:50%;width:12px;height:30px;margin-top:-15px;border-radius:6px 0 0 6px}body.dd-on .dd-z-right>.dd-grip{left:0;top:50%;width:12px;height:30px;margin-top:-15px;border-radius:0 6px 6px 0}
+  body.dd-on .dd-z-top>.dd-grip{bottom:0;left:50%;height:12px;width:30px;margin-left:-15px;border-radius:6px 6px 0 0}body.dd-on .dd-z-bottom>.dd-grip{top:0;left:50%;height:12px;width:30px;margin-left:-15px;border-radius:0 0 6px 6px}
+  /* the tools group: the tool strip on the outer side, the Sources list toward the picture */
+  body.dd-on #dd-tools.dd-z-left{flex-direction:row}body.dd-on #dd-tools.dd-z-right{flex-direction:row-reverse}body.dd-on #dd-tools.dd-z-top{flex-direction:column}body.dd-on #dd-tools.dd-z-bottom{flex-direction:column-reverse}
+  body.dd-on #dd-tools #tools{width:auto;flex:1 1 auto;flex-flow:row wrap;align-content:flex-start;justify-content:flex-start;overflow-x:hidden;overflow-y:auto}
+  body.dd-on #dd-tools.dd-v #tools{flex:1 1 72px}body.dd-on #dd-tools.dd-v>#sources{flex:0 0 220px}body.dd-on #dd-tools.dd-h>#sources{flex:0 0 150px;width:auto;overflow:auto}
+  body.dd-on #dd-tools #tools button{width:52px;flex:none}
+  body.dd-on #dd-tools.dd-h #tools{flex:0 0 auto}
+  /* the top bar turned on its side */
+  body.dd-on #dd-header.dd-v #top{flex-direction:column;align-items:stretch;flex-wrap:nowrap;overflow:auto;height:100%}body.dd-on #dd-header.dd-v #top .sp{display:none}body.dd-on #dd-header.dd-v #top .modes{display:flex;flex-wrap:wrap;gap:4px}
+  body.dd-on #dd-header.dd-v #top select,body.dd-on #dd-header.dd-v #top input.nm,body.dd-on #dd-header.dd-v #top .dz{width:100%;max-width:none}
+  body.dd-on #dd-header.dd-h #top{flex-wrap:wrap;overflow:auto;flex:1}
+  /* properties as a wide strip when it is on the top or bottom */
+  body.dd-on #dd-props.dd-h #props{width:auto;overflow-x:auto;overflow-y:hidden;display:flex;flex-flow:column wrap;align-content:flex-start;gap:0 18px}body.dd-on #dd-props.dd-h #props>*{width:250px}
+  body.dd-on #dd-props.dd-v #props{width:auto;flex:1}
+  /* pages and status on its side */
+  body.dd-on #dd-pages.dd-v #pages,body.dd-on #dd-pages.dd-v footer{flex-wrap:wrap;overflow:auto}
+  body.dd-on #dd-pages.dd-h{flex-direction:column}
+}
