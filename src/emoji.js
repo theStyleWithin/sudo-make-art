@@ -9,7 +9,7 @@ const T = (name, w, h, extra, typical) => ({ name, note: `${w} × ${h} px, trans
 const A = (t, sizes) => { t.also = sizes; return t; }; // the other sizes the site also wants of the same picture (a batch export can make them all)
 const S = name => ({ name, soon: true, note: 'coming soon', make: null }); // listed but inactive until real sizes are found
 window.SMA_NEWCATS = window.SMA_NEWCATS || {};
-window.SMA_NEWCATS['Emojis & stickers'] = { batch: true, groups: [
+window.SMA_NEWCATS['Emojis & stickers'] = { batch: true, noun: 'emoji', what: 'emoji or sticker', groups: [
   { name: 'My other apps', items: [
     T('Anti-Social · Emoji', 128, 128, 'its import shrinks to fit 128, up to 256 KB for a GIF'),
     T('Anti-Social · Sticker (typical)', 320, 320, '', true),

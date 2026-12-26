@@ -98,4 +98,7 @@ window.SMA_NEWCATS = {
   ] },
 };
 window.SMA_NEWCATS['Game covers & icons'] = { groups: GAME };
+// Batch export (New design asks: one design or a batch): everything except the pack-preview sheets. Square icons can also be made at the usual smaller sizes.
+{ const SMALL = [256, 128, 64, 48, 32, 16], prep = (cat, noun, what, alsoGroups) => { cat.batch = true; cat.noun = noun; cat.what = what; cat.alsoOff = true; cat.groups.forEach(g => g.items.forEach(it => { if (/sheet/i.test(it.name)) it.nobatch = true; else if (alsoGroups.includes(g.name)) it.also = SMALL; if (cat === window.SMA_NEWCATS['Game covers & icons'] && alsoGroups.includes(g.name)) { it.noun = 'icon'; it.what = 'icon'; } })); };
+  prep(window.SMA_NEWCATS['Custom PC icons'], 'icon', 'icon', ['Folders', 'Discs', 'Memory cards', 'App icons']); prep(window.SMA_NEWCATS['Game covers & icons'], 'cover', 'cover or icon', ['Game icons']); }
 })();
