@@ -94,7 +94,7 @@
   // ---------- drawing on the page ----------
   let drawing = null, preview = null, eraserDot = null;
   const svg = () => api().svg, armed = () => !!S.tool;
-  function setTool(t) { S.tool = t; const s = svg(); s.classList.toggle('tool-armed', !!t); s.style.cursor = t ? 'crosshair' : ''; document.querySelectorAll('#tools [data-tool]').forEach(b => b.classList.toggle('on', !!t && b.dataset.tool === t.group)); }
+  function setTool(t) { S.tool = t; const s = svg(); s.classList.toggle('tool-armed', !!t); s.style.cursor = t ? 'crosshair' : ''; document.querySelectorAll('#tools [data-tool], .dd-float [data-tool]').forEach(b => b.classList.toggle('on', !!t && b.dataset.tool === t.group)); }
   function ensurePreview() { if (!preview || !preview.isConnected) preview = el('g', { id: 'arttool-preview', 'pointer-events': 'none' }, svg()); return preview; }
   function clearPreview() { if (preview) preview.remove(); preview = null; eraserDot = null; }
 
@@ -153,7 +153,7 @@
   function closeFly() { if (fly) fly.remove(); fly = null; flyFor = null; }
   function openFly(btn, build) {
     if (flyFor === btn) { closeFly(); return; } closeFly(); fly = document.createElement('div'); fly.id = 'flyout'; flyFor = btn;
-    const r = btn.getBoundingClientRect(); const top = Math.max(60, Math.min(r.top, innerHeight - 360)); fly.style.top = top + 'px'; fly.style.maxHeight = (innerHeight - top - 14) + 'px'; build(fly); document.body.append(fly);
+    const r = btn.getBoundingClientRect(); const top = Math.max(60, Math.min(r.top, innerHeight - 360)); fly.style.top = top + 'px'; fly.style.left = Math.max(8, Math.min(r.left + r.width / 2 < innerWidth / 2 ? r.right + 8 : r.left - 298, innerWidth - 298)) + 'px'; fly.style.maxHeight = (innerHeight - top - 14) + 'px'; build(fly); document.body.append(fly);
   }
   const docColors = () => { const out = []; for (const e of api().doc().els) for (const c of [e.fill, e.sw && e.stroke, e.type === 'path' && e.stroke, e.type === 'line' && e.stroke]) if (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) && !out.includes(c.toLowerCase())) out.push(c.toLowerCase()); return out.slice(0, 12); };
   function swatches(parent, current, onPick) {
@@ -200,9 +200,9 @@
     lineBtn.before(mkBtn('pen', '✎', 'Pens', b => { if (flyFor === b) { setTool(null); } openFly(b, penFly); }));
     // the Line button now draws by dragging; a plain click still drops in a default line
     lineBtn.dataset.tool = 'line'; lineBtn.addEventListener('click', ev => { ev.stopImmediatePropagation(); closeFly(); setTool({ kind: 'line', group: 'line' }); }, true);
-    rail.addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.dataset.tool && b !== lineBtn) { setTool(null); closeFly(); } }, true);
+    document.addEventListener('click', ev => { const b = ev.target.closest('#tools button, .dd-float button'); if (b && !b.dataset.tool && b !== lineBtn) { setTool(null); closeFly(); } }, true);
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && (S.tool || fly)) { setTool(null); closeFly(); } });
-    document.addEventListener('pointerdown', ev => { if (fly && !fly.contains(ev.target) && !ev.target.closest('#tools') && !(S.tool && S.tool.group === 'pen')) { closeFly(); } }, true);
+    document.addEventListener('pointerdown', ev => { if (fly && !fly.contains(ev.target) && !ev.target.closest('#tools, .dd-float') && !(S.tool && S.tool.group === 'pen')) { closeFly(); } }, true);
     window.SMA.render(); document.dispatchEvent(new Event('sma-rail-ready'));
   }
   window.SMA_ARTTOOLS = { state: S, setTool, init, BRUSHES, openFly, closeFly, mkBtn, swatches, el };
