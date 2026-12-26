@@ -1124,3 +1124,5 @@ body[data-tbcolor] #tools button,body[data-tbcolor] .dd-fbtn{background:var(--tb
 body[data-tbcolor] #tools button.on,body[data-tbcolor] .dd-fbtn.on{background:var(--tb-on);color:var(--tb-fg)}
 .bs-presets{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.bs-pre{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 8px;background:none}.bs-pre i{font-style:normal;width:40px;height:34px;border-radius:6px;display:grid;place-items:center;font-size:16px}.bs-pre small{font-size:11px;opacity:.8}
 .bs-colors{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}.bs-pick{display:flex;align-items:center;gap:8px}.bs-pick input{padding:0;width:44px;height:28px}
+body[data-tbclear="1"] #tools button,body[data-tbclear="1"] .dd-fbtn{border:1px solid var(--tb-line);text-shadow:0 1px 3px #000a}
+.bs-see{flex-basis:100%}.bs-see input{width:220px;height:auto}
