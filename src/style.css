@@ -1157,3 +1157,30 @@ body[data-tbclear="1"] #tools button,body[data-tbclear="1"] .dd-fbtn{border:1px 
   .md-on .md-grip[data-z=top]{align-self:end;justify-self:center;height:12px;width:30px;border-radius:6px 6px 0 0}.md-on .md-grip[data-z=bottom]{align-self:start;justify-self:center;height:12px;width:30px;border-radius:0 0 6px 6px}
 }
 #md-drops{position:fixed;inset:0;z-index:200;pointer-events:none}.dd-drop.md-no{opacity:.35;background:#0006;border-color:#fff3}
+/* modular Home + movable menu bar (src/homedock.js). The quick-button panel has no box around it; the buttons stay visible. */
+#hd-grips,#hd-pins,.hd-sg{display:none}
+@media (min-width:821px){
+  body.hd-on #home{position:relative;padding-top:36px;--o-profile:0;--o-quote:1;--o-search:2;--o-actions:3;--o-recents:4;--o-assets:5}
+  body.hd-on #home>.home-hero{display:contents}
+  body.hd-on #h-acct{order:var(--o-profile);align-self:center}
+  body.hd-on #h-quote,body.hd-on #h-by{order:var(--o-quote);text-align:center;align-self:center}body.hd-on #h-qset{order:var(--o-quote);align-self:center}
+  body.hd-on #h-search{order:var(--o-search);align-self:center;margin:0 0 18px}
+  body.hd-on .home-actions{order:var(--o-actions)}
+  body.hd-on #home>.home-bar:not(#h-abar),body.hd-on #h-grid{order:var(--o-recents)}
+  body.hd-on #h-abar,body.hd-on #h-acrumbs,body.hd-on #h-assets{order:var(--o-assets)}
+  body.hd-on #hd-grips{display:block;position:absolute;left:0;top:0;width:100%;height:0;z-index:5}
+  body.hd-on .hd-sg{display:grid;place-items:center;position:absolute;left:6px;width:16px;height:34px;border-radius:6px;background:#3a3d4a;color:#cfd0d8;font-size:12px;opacity:0;cursor:grab;touch-action:none;transition:opacity .12s}
+  body.hd-on #home:hover .hd-sg{opacity:.45}body.hd-on .hd-sg:hover,body.hd-drag .hd-sg{opacity:1;background:var(--acc);color:#fff}
+  body.hd-on #hd-pins{display:block;position:fixed;inset:0;z-index:20;pointer-events:none}
+  #hd-pins button{position:fixed;pointer-events:auto;padding:10px 18px;border-radius:20px}
+  .modes button{touch-action:none}
+}
+body:not(.home-mode) #hd-pins{display:none!important}
+#hd-mark{position:fixed;z-index:210;background:var(--acc);border-radius:2px;pointer-events:none;box-shadow:0 0 0 1px #0008}#hd-mark.box{background:#8b5cf622;border:2px dashed var(--acc);border-radius:20px;box-shadow:none}
+.hd-ghost{position:fixed;z-index:211;pointer-events:none;opacity:.88;box-shadow:0 6px 18px #000a}.hd-lifted{opacity:.35}body.hd-drag{user-select:none;cursor:grabbing}
+/* the invisible panels show themselves while you are dragging buttons, so you can see where they sit */
+@media (min-width:821px){
+  body.hd-drag .home-actions{outline:2px dashed var(--acc);outline-offset:8px;background:#8b5cf614;border-radius:18px}
+  body.hd-drag #hd-pins button:not(.hd-lifted){box-shadow:0 0 0 6px #8b5cf626,0 0 0 8px #8b5cf655}
+  body.hd-drag .modes{outline:2px dashed var(--acc);outline-offset:3px;background:#8b5cf614;border-radius:10px}
+}
