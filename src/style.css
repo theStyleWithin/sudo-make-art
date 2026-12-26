@@ -1039,7 +1039,8 @@ body.dd-dragging{user-select:none;cursor:grabbing}body.dd-stretch{user-select:no
   body.dd-on main{display:contents}
   body.dd-on .rsz{display:none}
   body.dd-on #stage{grid-area:2/2/3/3;min-width:0;min-height:0}
-  body.dd-on .dd-dock{display:flex;position:relative;background:var(--panel);min-width:0;min-height:0;overflow:hidden}
+  body.dd-on .dd-dock{display:flex;position:relative;background:var(--panel);min-width:0;min-height:0;overflow:visible}
+  :where(body.dd-on .dd-dock)>:where(*:not(.dd-edge):not(.dd-grip)){overflow:clip}
   body.dd-on .dd-dock>*:not(.dd-edge):not(.dd-grip){min-width:0;min-height:0}
   body.dd-on .dd-z-top{grid-area:1/1/2/4;border-bottom:1px solid var(--line)}body.dd-on .dd-z-bottom{grid-area:3/1/4/4;border-top:1px solid var(--line)}
   body.dd-on .dd-z-left{grid-area:2/1/3/2;border-right:1px solid var(--line)}body.dd-on .dd-z-right{grid-area:2/3/3/4;border-left:1px solid var(--line)}
@@ -1193,3 +1194,21 @@ body:not(.home-mode) #hd-pins{display:none!important}
 .pop-target{position:absolute;box-sizing:border-box;border:2px dashed #8b5cf6aa;border-radius:10px;background:#8b5cf614;transition:background .1s,border-color .1s}
 #pop-hint{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);padding:8px 16px;border-radius:20px;background:#1d1f27ee;border:1px solid var(--line);color:#fff;font-weight:700;font-size:14px;box-shadow:0 6px 20px #0008;z-index:2}#pop-hint.on{background:var(--acc);border-color:var(--acc)}#pop-hint.no{background:#7a2b2b;border-color:#a44}
 .pop-target.on{background:#8b5cf655;border:3px solid var(--acc)}.pop-target.no{opacity:.4;border-color:#fff3;background:#0004}
+
+/* two tabs on every panel: the hand tab (drag it out and drop it on another panel) and the arrow tab (pull it like a drawer) */
+body.dd-on .dd-grip,.md-on .md-grip,body.dd-on .dd-edge::before,.md-on .md-edge::before{width:18px;height:36px;opacity:.9}
+body.dd-on .dd-edge::before,.md-on .md-edge::before{content:"\2194";display:grid;place-items:center;position:absolute;background:#3a3d4a;color:#cfd0d8;border:1px solid var(--line);font:700 12px/1 system-ui,sans-serif;pointer-events:none;box-sizing:border-box;transition:background .12s,color .12s}
+body.dd-on .dd-edge:hover::before,body.dd-stretch .dd-edge::before,.md-on .md-edge:hover::before,body.dd-stretch .md-on .md-edge::before{background:var(--acc);color:#fff}
+body.dd-on .dd-grip,.md-on .md-grip{box-sizing:border-box}
+/* design: the tabs stick out of the inner edge into the picture area, hand above the arrow */
+body.dd-on .dd-dock{z-index:4}
+body.dd-on .dd-z-left>.dd-grip{right:-18px;top:calc(50% - 40px);margin-top:0;width:18px;height:36px;border-radius:0 6px 6px 0}body.dd-on .dd-z-right>.dd-grip{left:-18px;top:calc(50% - 40px);margin-top:0;width:18px;height:36px;border-radius:6px 0 0 6px}
+body.dd-on .dd-z-left>.dd-edge::before{right:-13px;top:calc(50% + 4px);border-radius:0 6px 6px 0}body.dd-on .dd-z-right>.dd-edge::before{left:-13px;top:calc(50% + 4px);border-radius:6px 0 0 6px}
+body.dd-on .dd-z-top>.dd-grip,body.dd-on .dd-z-bottom>.dd-grip,body.dd-on .dd-z-top>.dd-edge::before,body.dd-on .dd-z-bottom>.dd-edge::before{width:36px;height:18px}
+body.dd-on .dd-z-top>.dd-grip{bottom:-18px;left:calc(50% - 40px);margin-left:0;border-radius:0 0 6px 6px}body.dd-on .dd-z-bottom>.dd-grip{top:-18px;left:calc(50% - 40px);margin-left:0;border-radius:6px 6px 0 0}
+body.dd-on .dd-z-top>.dd-edge::before{bottom:-13px;left:calc(50% + 4px);content:"\2195";border-radius:0 0 6px 6px}body.dd-on .dd-z-bottom>.dd-edge::before{top:-13px;left:calc(50% + 4px);content:"\2195";border-radius:6px 6px 0 0}
+/* the other apps */
+.md-on .md-grip[data-z=left]{margin-right:-18px;transform:translateY(-22px);width:18px;height:36px;border-radius:0 6px 6px 0}.md-on .md-grip[data-z=right]{margin-left:-18px;transform:translateY(-22px);width:18px;height:36px;border-radius:6px 0 0 6px}
+.md-on .md-grip[data-z=top]{margin-bottom:-18px;transform:translateX(-22px);width:36px;height:18px;border-radius:0 0 6px 6px}.md-on .md-grip[data-z=bottom]{margin-top:-18px;transform:translateX(-22px);width:36px;height:18px;border-radius:6px 6px 0 0}
+.md-on .md-edge[data-z=left]::before{right:-13px;top:calc(50% + 4px);border-radius:0 6px 6px 0}.md-on .md-edge[data-z=right]::before{left:-13px;top:calc(50% + 4px);border-radius:6px 0 0 6px}
+.md-on .md-edge[data-z=top]::before,.md-on .md-edge[data-z=bottom]::before{width:36px;height:18px;left:calc(50% + 4px);content:"\2195"}.md-on .md-edge[data-z=top]::before{bottom:-13px;border-radius:0 0 6px 6px}.md-on .md-edge[data-z=bottom]::before{top:-13px;border-radius:6px 6px 0 0}

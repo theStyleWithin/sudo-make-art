@@ -18,8 +18,8 @@ if (!header || !tools || !props || !pages || !footer) return;
 const mk = (id, ...kids) => { const w = document.createElement('div'); w.className = 'dd-dock'; w.id = 'dd-' + id; w.dataset.dock = id; kids[0].before(w); w.append(...kids.filter(Boolean)); return w; };
 const dock = { header: mk('header', header), tools: mk('tools', tools, sources), props: mk('props', props), pages: mk('pages', pages, footer) };
 for (const id of Object.keys(dock)) {
-  const edge = document.createElement('div'); edge.className = 'dd-edge'; edge.title = 'Hold and drag to stretch this panel. Double-click to put its size back.';
-  const grip = document.createElement('div'); grip.className = 'dd-grip'; grip.textContent = '⠿'; grip.title = 'Hold this tab and drag: the panel pops out. Let go over another panel to swap places. Right-click for more.';
+  const edge = document.createElement('div'); edge.className = 'dd-edge'; edge.title = 'Pull this arrow tab like a drawer to stretch the panel. Double-click to put its size back.';
+  const grip = document.createElement('div'); grip.className = 'dd-grip'; grip.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M23 5.5V20c0 2.2-1.8 4-4 4h-7.3c-1.08 0-2.1-.43-2.85-1.19L1 14.83s1.26-1.23 1.3-1.25c.22-.19.49-.29.79-.29.22 0 .42.06.6.16.04.01 4.31 2.46 4.31 2.46V4c0-.83.67-1.5 1.5-1.5S11 3.17 11 4v7h1V1.5c0-.83.67-1.5 1.5-1.5S15 .67 15 1.5V11h1V2.5c0-.83.67-1.5 1.5-1.5S19 1.67 19 2.5V11h1V5.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5z"/></svg>'; grip.title = 'Hold this tab and drag: the panel pops out. Let go over another panel to swap places. Right-click for more.';
   dock[id].append(edge, grip);
 }
 
