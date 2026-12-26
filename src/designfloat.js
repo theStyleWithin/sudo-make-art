@@ -6,7 +6,7 @@
 'use strict';
 const $ = s => document.querySelector(s), KEY = 'sma-dd-float';
 const tools = $('#tools'); if (!tools || !window.SMA_DDITEMS) return;
-const P = 58, CELL = 54, PAD = 6, GRIP = 14, SNAP = 46, SN = 14;
+const P = 58, CELL = 54, PAD = 6, GRIP = 14, SNAP = 30, SN = 14; // SNAP: a dropped button only joins a box when it lands right on a free cell beside it; anywhere else it stays pinned where released
 const { toolKey } = SMA_DDITEMS;
 let saved = []; try { const j = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(j)) saved = j.filter(b => b && Array.isArray(b.cells)); } catch (e) { /* none */ }
 let boxes = [], live = false; // live: the boxes are built (Design mode, desktop)
@@ -95,7 +95,7 @@ function wireBox(b, grip) {
     grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up); });
   grip.addEventListener('contextmenu', ev => { ev.preventDefault(); if (!window.SMA_CTX) return; SMA_CTX.show(ev.clientX, ev.clientY, [
     { label: 'Put this toolbox\'s buttons back in the Tools panel', fn: () => { for (const c of [...b.cells]) { take(c.b); SMA_DDITEMS.dockTool(c.b, 0, 1e5); } persist(); } },
-    { label: 'Hold Alt while dropping a button to pin it exactly where it lands (no snapping)', fn: () => {} },
+    { label: 'Tip: let go of a button anywhere and it stays pinned there. Hold Alt to never snap', fn: () => {} },
     { label: 'Put every button back', fn: () => { SMA_DDFLOAT.reset(); } }]); });
 }
 })();
