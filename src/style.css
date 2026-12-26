@@ -1254,3 +1254,6 @@ body.hd-drag #home{overflow-x:hidden}
 /* VTuber: the icon rail and its settings panel move together as one piece */
 @media (min-width:821px){.md-on #vt-leftgroup{display:flex;flex-direction:row;gap:0}.md-on #vt-leftgroup #vt-panel{flex:1 1 auto;min-width:0;width:auto;overflow:auto}.md-on #vt-leftgroup #vt-rail{flex:none}}
 @media (min-width:821px){#vtview.md-on{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr) auto auto}}
+
+/* Home: drag a card by its edge to reorder (a bar shows where it will land) */
+#home .card2.ro-b{box-shadow:-5px 0 0 var(--acc)}#home .card2.ro-a{box-shadow:5px 0 0 var(--acc)}
