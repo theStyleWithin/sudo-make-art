@@ -1026,3 +1026,6 @@ body.hc-dragging{user-select:none;cursor:grabbing}
 #pages .batchlab{margin-left:auto;opacity:.65;font-size:12px;white-space:nowrap}#pages .batchname{width:150px;padding:3px 8px}
 #batchdlg{background:var(--panel);color:var(--fg,#eee);border:1px solid var(--line);border-radius:10px;padding:0;min-width:340px}#batchdlg .dbody2{padding:14px;display:flex;flex-direction:column;gap:10px}
 #bx-sizes{display:flex;flex-direction:column;gap:6px}
+#newgrid .batchnames{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;max-height:46vh;overflow:auto;padding:4px}
+#newgrid .batchnames label{display:flex;align-items:center;gap:6px}#newgrid .batchnames label span{width:24px;text-align:right;opacity:.5}#newgrid .batchnames input,#newgrid .batchfolder input{padding:6px 8px;flex:1;min-width:0}
+#newgrid .batchfolder{grid-column:1/-1;display:flex;align-items:center;gap:8px;max-width:420px}#batchdlg label{display:flex;gap:8px;align-items:center}#batchdlg input[type=text],#batchdlg #bx-folder{padding:6px 8px;flex:1}

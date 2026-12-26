@@ -661,7 +661,16 @@ function batchChooser(t, back) {
   const one = el('button', { className: 'card pri2' }, el('b', { textContent: 'One design' }), el('small', { textContent: 'Make a single ' + m0.w + ' × ' + m0.h + ' picture' }));
   const many = el('button', { className: 'card pri2' }, el('b', { textContent: 'A batch of emojis' }), el('small', { textContent: 'Many pictures at this size, saved together and exported all at once' }));
   one.onclick = () => go(1); many.onclick = () => { opts.hidden = !opts.hidden; if (!opts.hidden) nm.focus(); };
-  const opts = el('div', { className: 'batchopts', hidden: true }, el('label', {}, 'How many to start with ', cnt), el('label', {}, 'Name them ', nm, el('small', { textContent: ' (then _1, _2 …; you can rename each one)' })), el('button', { className: 'pri', textContent: 'Create the batch', onclick: () => go(Math.max(2, Math.min(100, Math.round(+cnt.value) || 8))) }));
+  const opts = el('div', { className: 'batchopts', hidden: true }, el('label', {}, 'How many ', cnt), el('label', {}, 'Start the names with ', nm, el('small', { textContent: ' (then _1, _2 …)' })), el('button', { className: 'pri', textContent: 'Next: name them', onclick: () => nameStep(Math.max(2, Math.min(100, Math.round(+cnt.value) || 8))) }));
+  const nameStep = n => { // ask what each emoji or sticker is called, and what the batch folder is called, before anything is made
+    grid.textContent = ''; const fol = el('input', { value: slug(t.name.replace(/\(typical\)/i, '')).replace(/_/g, '-') + '-batch', maxLength: 40 }), ins = [];
+    const list = el('div', { className: 'batchnames' }); for (let i = 1; i <= n; i++) { const inp = el('input', { value: `${slug(nm.value) || prefix}_${i}`, maxLength: 32, spellcheck: false }); ins.push(inp); list.append(el('label', {}, el('span', { textContent: String(i) }), inp)); }
+    const make = () => { const m = t.make(); commit();
+      const pages = ins.map((inp, i) => { const c = t.make(); return { bg: c.bg, els: c.els, name: slug(inp.value) || `${prefix}_${i + 1}` }; });
+      adopt({ w: m.w, h: m.h, dpi: m.dpi, name: t.name, deco: m.deco, pages, cur: 0, batch: { sizes: t.also || [], title: t.name, folder: fol.value.trim() || 'emoji-batch' } }); sel = null; dlg.close(); setMode('design'); fit(); };
+    grid.append(el('h4', { className: 'tgroup', textContent: t.name + ' · name your batch' }), el('p', { className: 'hint', textContent: 'Name the folder your batch is saved in, then give each emoji or sticker its name. The name becomes its file name (lowercase letters, numbers and _). You can change any of them later.' }),
+      el('label', { className: 'batchfolder' }, 'Folder name ', fol), list, el('p', {}, el('button', { textContent: '← Back', onclick: () => batchChooser(t, back) }), ' ', el('button', { className: 'pri', textContent: 'Create the batch', onclick: make })));
+    (ins[0] || fol).focus(); ins[0] && ins[0].select(); };
   const bk = el('button', { textContent: '← Back to sizes', onclick: back });
   grid.append(el('h4', { className: 'tgroup', textContent: t.name }), el('p', { className: 'hint', textContent: t.note || '' }), el('div', { className: 'batchpick' }, one, many), opts, el('p', {}, bk));
 }
@@ -786,19 +795,28 @@ async function rasterAt(img, size, fmt) { // the page fitted into a size x size 
 function batchExport() {
   syncPage(); const old = document.getElementById('batchdlg'); if (old) old.remove();
   const d = document.createElement('dialog'); d.id = 'batchdlg'; const sizes = [doc.w, ...((doc.batch && doc.batch.sizes) || [])].filter((s, i, a) => a.indexOf(s) === i);
-  d.innerHTML = '<div class="dhead"><h2>Export batch</h2><button type="button" id="bx-x">✕</button></div><div class="dbody2"><p class="hint"></p><div id="bx-sizes"></div><label>Format <select id="bx-fmt"><option value="png">PNG (see-through)</option><option value="webp">WebP (smaller, see-through)</option></select></label><p id="bx-stat" class="hint"></p><div class="px-row"><button id="bx-go" class="pri">Save zip</button><button id="bx-cancel" type="button">Cancel</button></div></div>';
-  document.body.append(d); d.querySelector('.hint').textContent = `${doc.pages.length} pictures. Each page's name becomes its file name. The pink guide square is never exported.`;
+  d.innerHTML = '<div class="dhead"><h2>Export batch</h2><button type="button" id="bx-x">✕</button></div><div class="dbody2"><p class="hint"></p><label>Folder name <input id="bx-folder" maxlength="40"></label><div id="bx-sizes"></div><label>Format <select id="bx-fmt"><option value="png">PNG (see-through)</option><option value="webp">WebP (smaller, see-through)</option></select></label><p id="bx-stat" class="hint"></p><div class="px-row"><button id="bx-go" class="pri">Choose where to save…</button><button id="bx-cancel" type="button">Close</button></div></div>';
+  document.body.append(d); d.querySelector('.hint').textContent = `${doc.pages.length} pictures. Each page's name becomes its file name, and they are saved together in a new folder. The pink guide square is never exported.`;
+  d.querySelector('#bx-folder').value = (doc.batch && doc.batch.folder) || 'emoji-batch';
   const sz = d.querySelector('#bx-sizes'); sizes.forEach((s, i) => { const l = document.createElement('label'); l.className = 'cv-chk'; const c = document.createElement('input'); c.type = 'checkbox'; c.checked = true; c.value = s; l.append(c, ` ${s} × ${s}` + (i === 0 ? ' (the size you drew)' : ' (the site also asks for this)')); sz.append(l); });
   const close = () => { d.close(); d.remove(); }; d.querySelector('#bx-x').onclick = d.querySelector('#bx-cancel').onclick = close;
   d.querySelector('#bx-go').onclick = async ev => {
-    const btn = ev.currentTarget, picked = [...sz.querySelectorAll('input:checked')].map(c => +c.value), fmt = d.querySelector('#bx-fmt').value, st = d.querySelector('#bx-stat'); if (!picked.length) { st.textContent = 'Tick at least one size.'; return; }
-    btn.disabled = true; const keep = doc.cur, files = [], used = new Map(), ext = fmt === 'webp' ? 'webp' : 'png';
+    const btn = ev.currentTarget, picked = [...sz.querySelectorAll('input:checked')].map(c => +c.value), fmt = d.querySelector('#bx-fmt').value, st = d.querySelector('#bx-stat'), folder = d.querySelector('#bx-folder').value.trim() || 'emoji-batch'; if (!picked.length) { st.textContent = 'Tick at least one size.'; return; }
+    doc.batch.folder = folder; btn.disabled = true; const keep = doc.cur, files = [], used = new Map(), ext = fmt === 'webp' ? 'webp' : 'png';
     try { for (let i = 0; i < doc.pages.length; i++) {
       st.textContent = `Making ${i + 1} of ${doc.pages.length}…`; goPage(i); let base = slugName(doc.pages[i].name) || `emoji_${i + 1}`; if (base.length < 2) base += '_'; const n = (used.get(base) || 0) + 1; used.set(base, n); if (n > 1) base += '_' + n;
       const xml = cleanSVG(), img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml); });
       for (const s of picked) files.push({ name: picked.length > 1 ? `${s}x${s}/${base}.${ext}` : `${base}.${ext}`, data: await rasterAt(img, s, fmt) });
     } } catch (e) { st.textContent = 'Could not export: ' + e.message; btn.disabled = false; return; } finally { goPage(keep); }
-    download(slugName(doc.batch.title).replace(/_/g, '-') + '-batch.zip', makeZip(files)); close();
+    try {
+      const sf = window.sma && window.sma.savefiles, cap = window.Capacitor;
+      if (sf) { st.textContent = 'Choose where the folder goes…'; const r = await sf.save(files, 'Choose where to save the "' + folder + '" folder', folder); if (r.cancelled) { st.textContent = 'Cancelled. Nothing was saved.'; btn.disabled = false; return; } st.textContent = `Saved ${r.count} files in ${r.dir}`; }
+      else if (cap?.isNativePlatform?.() && cap.Plugins?.Filesystem) { // Android: a folder in Documents
+        const fsys = cap.Plugins.Filesystem, b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }, dirName = 'SudoMakeArt/' + (slugName(folder).replace(/_/g, '-') || 'emoji-batch');
+        for (const f of files) await fsys.writeFile({ path: `${dirName}/${f.name}`, data: b64(f.data), directory: 'DOCUMENTS', recursive: true }); st.textContent = `Saved ${files.length} files in Documents/${dirName}`; }
+      else { for (const f of files) { download(f.name.replace('/', '_'), new Blob([f.data])); await new Promise(r => setTimeout(r, 250)); } st.textContent = `Saved ${files.length} files.`; }
+      btn.textContent = 'Save again…'; btn.disabled = false;
+    } catch (e) { st.textContent = 'Could not save: ' + e.message; btn.disabled = false; }
   };
   d.showModal();
 }
