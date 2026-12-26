@@ -20,6 +20,42 @@ const VIEWS = [
   { key: 'tcg', root: '#tcgview', mode: 'tcg-mode', center: '#tg-center', flat: ['#tg-main'], panels: [
     { id: 'bar', el: '#tg-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Deck bar' }, { id: 'cards', el: '#tg-left', zone: 'left', allow: ['left', 'right'], kind: 'side', name: 'Cards', w: 260 },
     { id: 'edit', el: '#tg-right', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Card, template and deck', w: 340 }] },
+  { key: 'manga', root: '#mangaview', mode: 'manga-mode', center: '#mg-center', flat: ['#mg-main'], panels: [
+    { id: 'bar', el: '#mg-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Manga bar' }, { id: 'l', el: '#mg-pages', zone: 'left', allow: ['left', 'right'], kind: 'side', name: 'Pages', w: 150 },
+    { id: 'r', el: '#mg-side', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Selected', w: 270 }] },
+  { key: 'pixels', root: '#pixview', mode: 'pixels-mode', center: '#px-center', flat: ['#px-main'], panels: [
+    { id: 'bar', el: '#px-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Pixels bar' }, { id: 'l', el: '#px-tools', zone: 'left', allow: ['left', 'right'], kind: 'side', name: 'Tools', w: 62 },
+    { id: 'r', el: '#px-side', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Properties', w: 250 },
+    { id: 'frames', el: '#px-frames', zone: 'bottom', allow: ['top', 'bottom'], kind: 'tl', name: 'Frames' }] },
+  { key: 'tiles', root: '#tilesview', mode: 'tiles-mode', center: '#tl-center', flat: ['#tl-main'], panels: [
+    { id: 'bar', el: '#tl-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Tiles bar' }, { id: 'l', el: '#tl-set', zone: 'left', allow: ['left', 'right'], kind: 'side', name: 'Tileset', w: 230 },
+    { id: 'r', el: '#tl-side', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Properties', w: 250 }] },
+  { key: 'music', root: '#musicview', mode: 'music-mode', center: '#mu-center', flat: ['#mu-main'], panels: [
+    { id: 'bar', el: '#mu-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Music bar' }, { id: 'l', el: '#mu-order-box', zone: 'left', allow: ['left', 'right'], kind: 'side', name: 'Order', w: 200 },
+    { id: 'r', el: '#mu-side', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Instrument', w: 290 },
+    { id: 'kb', el: '#mu-kb', zone: 'bottom', allow: ['top', 'bottom'], kind: 'bar', name: 'Piano' }] },
+  { key: 'games', root: '#gamesview', mode: 'games-mode', center: '#gm-center', flat: ['#gm-main'], panels: [
+    { id: 'bar', el: '#gm-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Games bar' }, { id: 'l', el: '#gm-assets', zone: 'left', allow: ['left', 'right'], kind: 'side', name: 'Assets', w: 240 },
+    { id: 'r', el: '#gm-side', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Properties', w: 260 }] },
+  { key: 'vn', root: '#vnview', mode: 'vn-mode', center: '#vn-center', flat: ['#vn-main'], panels: [
+    { id: 'bar', el: '#vn-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Story bar' }, { id: 'l', el: '#vn-left', zone: 'left', allow: ['left', 'right'], kind: 'side', name: 'Scenes and pictures', w: 290 },
+    { id: 'r', el: '#vn-right', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Preview', w: 340 }] },
+  { key: 'cad', root: '#cadview', mode: 'cad-mode', center: '#cad-stage', flat: ['#cad-main'], panels: [
+    { id: 'bar', el: '#cad-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'CAD bar' }, { id: 'l', el: '#cad-list', zone: 'left', allow: ['left', 'right'], kind: 'side', name: 'Objects', w: 230 },
+    { id: 'r', el: '#cad-props', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Properties', w: 260 },
+    { id: 'foot', el: '#cad-foot', zone: 'bottom', allow: ALL, kind: 'bar', name: 'Status' }] },
+  { key: 'house', root: '#houseview', mode: 'house-mode', center: '#hs-stage', flat: ['#hs-main'], panels: [
+    { id: 'bar', el: '#hs-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'House bar' }, { id: 'l', el: '#hs-tools', zone: 'left', allow: ['left', 'right'], kind: 'side', name: 'Tools', w: 200 },
+    { id: 'r', el: '#hs-props', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Properties', w: 250 },
+    { id: 'foot', el: '#hs-foot', zone: 'bottom', allow: ALL, kind: 'bar', name: 'Status' }] },
+  { key: 'write', root: '#writeview', mode: 'write-mode', center: '#wr-scroll', flat: ['#wr-main'], group: { host: '#writeview', members: ['#wr-bar', '#wr-tools'], id: 'wr-topgroup' }, panels: [
+    { id: 'top', el: '#wr-topgroup', zone: 'top', allow: ALL, kind: 'group', name: 'Menus' },
+    { id: 'out', el: '#wr-outline', zone: 'left', allow: ['left', 'right'], kind: 'side', name: 'Outline', w: 230 }, { id: 'stat', el: '#wr-status', zone: 'bottom', allow: ALL, kind: 'bar', name: 'Word count' }] },
+  { key: 'avatar', root: '#avatarview', mode: 'avatar-mode', center: '#av-stage', flat: ['#av-main'], panels: [
+    { id: 'bar', el: '#av-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Avatar bar' }, { id: 'side', el: '#av-side', zone: 'right', allow: ['left', 'right'], kind: 'side', name: 'Pose', w: 330 },
+    { id: 'foot', el: '#av-foot', zone: 'bottom', allow: ALL, kind: 'bar', name: 'Message line' }] },
+  { key: 'vtuber', root: '#vtview', mode: 'vtuber-mode', center: '#vt-stage', flat: [], group: { host: '#vtview', members: ['#vt-rail', '#vt-panel'], id: 'vt-leftgroup' }, panels: [
+    { id: 'tabs', el: '#vt-leftgroup', zone: 'left', allow: ['left', 'right'], kind: 'group', name: 'Menu and settings', w: 436 }, { id: 'msg', el: '#vt-msg', zone: 'bottom', allow: ALL, kind: 'bar', name: 'Message line' }] },
   { key: 'vtrim', root: '#vtrimview', mode: 'vtrim-mode', center: '#vtr-stage', flat: ['#vt-main'], pad: true, group: { host: '#vt-main', keep: '#vtr-stage', id: 'vt-ctlgroup' }, panels: [
     { id: 'bar', el: '#vt-bar', zone: 'top', allow: ALL, kind: 'bar', name: 'Open bar' }, { id: 'ctl', el: '#vt-ctlgroup', zone: 'bottom', allow: ALL, kind: 'group', name: 'Clip controls', w: 340 },
     { id: 'foot', el: '#vtr-foot', zone: 'bottom2', allow: ALL, kind: 'bar', name: 'Trim and progress' }] },
@@ -32,7 +68,8 @@ const wide = () => window.innerWidth > 820;
 const ready = [];
 for (const V of VIEWS) {
   V.rootEl = $(V.root); if (!V.rootEl) continue;
-  if (V.group) { const host = $(V.group.host), keep = $(V.group.keep); if (!host || !keep || $('#' + V.group.id)) continue; const g = document.createElement('div'); g.id = V.group.id; g.className = 'md-group';
+  if (V.group && V.group.members) { const ms = V.group.members.map(x => $(x)); if (ms.some(x => !x) || $('#' + V.group.id)) continue; const g = document.createElement('div'); g.id = V.group.id; g.className = 'md-group'; ms[0].before(g); ms.forEach(c => g.append(c)); }
+  else if (V.group) { const host = $(V.group.host), keep = $(V.group.keep); if (!host || !keep || $('#' + V.group.id)) continue; const g = document.createElement('div'); g.id = V.group.id; g.className = 'md-group';
     [...host.children].filter(c => c !== keep).forEach(c => g.append(c)); host.append(g); }
   const q = sel => V.rootEl.querySelector(sel); // look inside this app only (two apps share the id cv-foot)
   V.P = V.panels.map(p => ({ ...p, node: q(p.el) })).filter(p => p.node); if (V.P.length !== V.panels.length || !q(V.center)) continue;
