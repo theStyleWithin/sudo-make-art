@@ -1081,3 +1081,15 @@ body.dd-dragging{user-select:none;cursor:grabbing}body.dd-stretch{user-select:no
   body.dd-on #dd-pages.dd-v #pages,body.dd-on #dd-pages.dd-v footer{flex-wrap:wrap;overflow:auto}
   body.dd-on #dd-pages.dd-h{flex-direction:column}
 }
+/* movable buttons inside Design's panels (src/designitems.js) */
+.dd-row,.dd-zoom{display:contents}
+@media (min-width:821px){
+  body.dd-on .dd-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:36px;padding:0 10px;background:var(--panel);min-width:0}
+  body.dd-on #dd-pages .dd-row:first-of-type{border-top:0}body.dd-on #dd-pages #pages{border-top:0;padding:4px 0;flex:0 1 auto;min-width:0}
+  body.dd-on footer.dd-row{border-top:0;padding:0 10px}
+  body.dd-on .dd-zoom{display:flex;align-items:center;gap:6px}body.dd-on .dd-zoom:last-child{margin-left:auto}
+  body.dd-on #tools button,body.dd-on .dd-chip{touch-action:none}
+}
+#dd-mark{position:fixed;z-index:210;background:var(--acc);border-radius:2px;pointer-events:none;box-shadow:0 0 0 1px #0008}
+.dd-ghost{position:fixed;z-index:211;pointer-events:none;opacity:.85;box-shadow:0 6px 18px #000a}.dd-ghostpill{background:var(--acc);color:#fff;border-radius:14px;padding:5px 12px;font-weight:600}
+.dd-lifted{opacity:.35}body.dd-itemdrag{user-select:none;cursor:grabbing}

@@ -81,7 +81,7 @@ for (const id of Object.keys(dock)) {
   grip.addEventListener('pointerdown', ev => { arm(ev, true); ev.preventDefault(); });
   w.addEventListener('pointerdown', ev => { if (ev.target.closest(INTERACTIVE)) return; arm(ev, false); });
   grip.addEventListener('contextmenu', ev => { ev.preventDefault(); if (!window.SMA_CTX) return; SMA_CTX.show(ev.clientX, ev.clientY, [
-    { label: 'Put every panel back where it started', fn: () => { S = { z: { ...HOME }, size: {} }; save(); apply(); } },
+    { label: 'Put every panel back where it started', fn: () => { S = { z: { ...HOME }, size: {} }; save(); apply(); window.SMA_DDITEMS && SMA_DDITEMS.reset(); } },
     { label: 'Put this panel\'s size back', fn: () => { delete S.size[id]; save(); apply(); } }]); });
 }
 sync();
