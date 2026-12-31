@@ -1,4 +1,5 @@
 #include "doc.hpp"
+#include "picture.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -81,6 +82,12 @@ Json Doc::newElement(const std::string &type) {
 
 bool supported(const Json &e) {
     const std::string t = e.str("type");
+    if (t == "image") { // PNG, JPEG and WebP held inside the design
+        const Json *src = e.find("src");
+        if (!src || !src->blob) return false;
+        const std::string &u = *src->blob;
+        return !u.compare(0, 15, "data:image/png;") || !u.compare(0, 16, "data:image/jpeg;") || !u.compare(0, 16, "data:image/webp;");
+    }
     return t == "rect" || t == "ellipse" || t == "star" || t == "line" || t == "text" || t == "path";
 }
 
@@ -168,6 +175,8 @@ void renderPage(Image &img, Doc &d, const Font &font, float ox, float oy, float 
             }
             if (sw > 0) paint(strokePath(glyphs, sw, true), stroke, op); // outline behind letters
             paint(glyphs, fill, op);
+        } else if (type == "image" && supported(e) && elementPicture(e)) {
+            drawImageElement(img, *elementPicture(e), e, ox, oy, z);
         } else if (placeholders) {
             Path box = {roundRect(0, 0, w, h, 0)};
             paint(box, "#888888", 0.25f);

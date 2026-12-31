@@ -42,6 +42,8 @@ int main(int, char **) {
 
     {
         App app("sdmc:/switch/SudoMakeArt", font, switchKeyboard);
+        mkdir("sdmc:/switch/SudoMakeArt/pictures", 0777);
+        app.pictureDirs = {"sdmc:/switch/SudoMakeArt/pictures", "sdmc:/Nintendo/Album"};
         Image screen;
         u64 then = armGetSystemTick();
         const std::pair<u64, unsigned> map[] = {

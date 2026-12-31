@@ -1,7 +1,7 @@
 // The editor. It only sees fingers, controller state and an image to draw into,
 // so the same code runs on the Switch and in the PC test harness.
 #pragma once
-#include "doc.hpp"
+#include "picture.hpp"
 #include <functional>
 
 enum { BTN_A = 1, BTN_B = 2, BTN_X = 4, BTN_Y = 8, BTN_L = 16, BTN_R = 32, BTN_ZL = 64, BTN_ZR = 128,
@@ -26,13 +26,14 @@ public:
     bool draw(Image &screen); // false when nothing changed since the last call
     void shutdown();          // autosave
     bool quit = false;
+    std::vector<std::string> pictureDirs; // searched by Add picture, with subfolders
     Doc doc;
     bool where(const std::string &label, Pt &centre); // for the test harness
 
 private:
     enum Tool { SELECT, PEN, MARKER, RECT, ELLIPSE, STAR, LINE, TEXT };
-    enum Drag { NONE, PAN, MOVE, RESIZE, ROTATE, ENDPOINT, STROKE, CREATE, PINCH, IGNORE };
-    enum Style { PLAIN, TOOL, LABEL, HEADING, SWATCH, CARD, BLOCK };
+    enum Drag { NONE, PAN, MOVE, RESIZE, ROTATE, ENDPOINT, STROKE, CREATE, CROP, PINCH, IGNORE };
+    enum Style { PLAIN, TOOL, LABEL, HEADING, SWATCH, CARD, THUMB, BLOCK };
     struct Button { float x, y, w, h; std::string label; std::function<void()> act; bool on = false; Style style = PLAIN; int id = 0; std::string sub; };
 
     std::string dir, name; // name: project file name without extension
@@ -42,17 +43,24 @@ private:
     Drag drag = NONE;
     int sel = -1, handle = 0, target = 0 /*fill, outline, page*/, openPage = 0, category = 0;
     std::string color = "#8b5cf6";
+    int adjust = 0; // which filter the panel changes
+    Crop crop, cropStart;
+    Image cropView; // the whole picture, for the crop window
+    float cropX = 0, cropY = 0, cropW = 0, cropH = 0;
+    std::vector<std::string> pictures;
+    std::vector<Image> thumbs;
     float penSize = 10, zoom = 0.5f, ox = 0, oy = 0;
     Pt cursor{640, 360}, start{0, 0}, last{0, 0}, anchor{0, 0};
     bool showCursor = false, wasDown = false, dirty = true, canvasDirty = true, unsaved = false;
     float idle = 0, toastTime = 0, tapTime = 10, pinchDist = 0;
     int tapEl = -1;
-    std::string toast, before;
-    Json orig;
+    std::string toast;
+    Json orig, before;
     Poly stroke;
-    std::vector<std::string> undoS, redoS, files;
+    std::vector<Json> undoS, redoS;
+    std::vector<std::string> files;
     std::vector<Button> buttons;
-    enum Dialog { NO_DIALOG, NEW_DIALOG, OPEN_DIALOG } dialog = NO_DIALOG;
+    enum Dialog { NO_DIALOG, NEW_DIALOG, OPEN_DIALOG, PICTURE_DIALOG, CROP_DIALOG } dialog = NO_DIALOG;
     Image canvas;
 
     Json *selected();
@@ -63,8 +71,8 @@ private:
     void zoomAt(Pt s, float factor);
     void say(const std::string &m) { toast = m; toastTime = 3; dirty = true; }
     void changed() { dirty = canvasDirty = true; }
-    void push(const std::string &snapshot);
-    void commitFrom(const std::string &snapshot);
+    void push(const Json &snapshot);
+    void commitFrom(const Json &snapshot);
     void edit(const std::function<void()> &f);
     void undo();
     void redo();
@@ -91,6 +99,12 @@ private:
     void openList();
     void openFile(const std::string &n);
     void exportPNG();
+    void pictureList();
+    void loadThumbs();
+    void addPicture(const std::string &path);
+    void openCrop();
+    void stepFilter(int d);
+    void picturePanel(const std::function<void(float, float, float, float, const std::string &, std::function<void()>)> &add);
     void buildButtons();
     void renameDesign();
     void drawIcon(Image &img, int tool, float x, float y, Color c);

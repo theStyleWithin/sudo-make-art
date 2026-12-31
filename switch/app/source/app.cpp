@@ -139,33 +139,33 @@ void App::zoomAt(Pt s, float factor) {
     changed();
 }
 
-void App::push(const std::string &s) {
+void App::push(const Json &s) {
     undoS.push_back(s);
     if (undoS.size() > 60) undoS.erase(undoS.begin());
     redoS.clear();
 }
-void App::commitFrom(const std::string &s) {
-    if (doc.save() == s) return;
+void App::commitFrom(const Json &s) {
+    if (doc.j == s) return;
     push(s);
     unsaved = true;
     idle = 0;
 }
 void App::edit(const std::function<void()> &f) {
-    const std::string s = doc.save();
+    const Json s = doc.j;
     f();
     commitFrom(s);
     changed();
 }
 void App::undo() {
     if (undoS.empty()) return;
-    redoS.push_back(doc.save());
-    doc.load(undoS.back()); undoS.pop_back();
+    redoS.push_back(doc.j);
+    doc.j = undoS.back(); undoS.pop_back();
     sel = -1; unsaved = true; idle = 0; changed();
 }
 void App::redo() {
     if (redoS.empty()) return;
-    undoS.push_back(doc.save());
-    doc.load(redoS.back()); redoS.pop_back();
+    undoS.push_back(doc.j);
+    doc.j = redoS.back(); redoS.pop_back();
     sel = -1; unsaved = true; idle = 0; changed();
 }
 
@@ -292,6 +292,7 @@ void App::press(Pt s) {
     drag = IGNORE;
     for (size_t i = buttons.size(); i-- > 0;) {
         const Button &b = buttons[i];
+        if (b.style == BLOCK) break; // dialog backgrounds take no taps of their own
         if (s.x >= b.x && s.x < b.x + b.w && s.y >= b.y && s.y < b.y + b.h) {
             auto act = b.act; // the list is rebuilt by the action
             if (act) act();
@@ -299,9 +300,17 @@ void App::press(Pt s) {
             return;
         }
     }
+    if (dialog == CROP_DIALOG) {
+        const float l = cropX + crop.x * cropW, t = cropY + crop.y * cropH, r = l + crop.w * cropW, b = t + crop.h * cropH;
+        auto near = [&](float x, float y) { return std::hypot(x - s.x, y - s.y) < 34; };
+        cropStart = crop;
+        handle = near(l, t) ? 0 : near(r, t) ? 1 : near(r, b) ? 2 : near(l, b) ? 3 : s.x > l && s.x < r && s.y > t && s.y < b ? 4 : -1;
+        if (handle >= 0) drag = CROP;
+        return;
+    }
     if (dialog != NO_DIALOG || s.x < CX || s.x >= CX + CW || s.y < CY) return;
     const Pt p = toPage(s);
-    before = doc.save();
+    before = doc.j;
     if (tool == PEN || tool == MARKER) { drag = STROKE; stroke = {p}; sel = -1; changed(); return; }
     if (tool == TEXT) { addText(p); return; }
     if (tool != SELECT) {
@@ -348,7 +357,21 @@ void App::press(Pt s) {
 
 void App::move(Pt s) {
     const Pt p = toPage(s);
-    if (drag == PAN) { ox += s.x - last.x; oy += s.y - last.y; changed(); }
+    if (drag == CROP) {
+        const float dx = (s.x - start.x) / cropW, dy = (s.y - start.y) / cropH;
+        float l = cropStart.x, t = cropStart.y, r = l + cropStart.w, b = t + cropStart.h;
+        if (handle == 4) {
+            const float mx = std::max(-l, std::min(1 - r, dx)), my = std::max(-t, std::min(1 - b, dy));
+            l += mx; r += mx; t += my; b += my;
+        } else {
+            if (handle == 0 || handle == 3) l = std::max(0.0f, std::min(r - 0.05f, l + dx));
+            else r = std::min(1.0f, std::max(l + 0.05f, r + dx));
+            if (handle < 2) t = std::max(0.0f, std::min(b - 0.05f, t + dy));
+            else b = std::min(1.0f, std::max(t + 0.05f, b + dy));
+        }
+        crop.x = l; crop.y = t; crop.w = r - l; crop.h = b - t;
+        dirty = true;
+    } else if (drag == PAN) { ox += s.x - last.x; oy += s.y - last.y; changed(); }
     else if (drag == STROKE) {
         const Pt q = toScreen(stroke.back());
         if (std::hypot(s.x - q.x, s.y - q.y) > 2 && stroke.size() < 4000) { stroke.push_back(p); dirty = true; }
@@ -387,7 +410,13 @@ void App::move(Pt s) {
                 (*e)["w"] = Json(w);
                 layoutText(*e);
                 h = e->num("h");
-            } else { (*e)["w"] = Json(w); (*e)["h"] = Json(h); }
+            } else {
+                if (orig.str("type") == "image") {
+                    const float ow = std::max(1.0, orig.num("w")), oh = std::max(1.0, orig.num("h")), k2 = std::max(w / ow, h / oh);
+                    w = ow * k2; h = oh * k2;
+                }
+                (*e)["w"] = Json(w); (*e)["h"] = Json(h);
+            }
             const float hx = sx * w / 2, hy = sy * h / 2;
             (*e)["x"] = Json(anchor.x + hx * k - hy * n - w / 2);
             (*e)["y"] = Json(anchor.y + hx * n + hy * k - h / 2);
@@ -438,7 +467,7 @@ void App::release() {
 // A second finger means zoom: take back whatever the first finger started.
 void App::cancelGesture() {
     if (drag == MOVE || drag == RESIZE || drag == ROTATE || drag == ENDPOINT || drag == CREATE) {
-        doc.load(before);
+        doc.j = before;
         if (drag == CREATE) sel = -1;
     }
     stroke.clear();
@@ -501,6 +530,135 @@ void App::update(const Input &in) {
     if (drag == NONE && unsaved && (idle += dt) > 2) { idle = 0; autosave(); }
 }
 
+// ---------- pictures ----------
+static bool pictureName(const std::string &n) {
+    const size_t dot = n.rfind('.');
+    std::string x = dot == std::string::npos ? "" : n.substr(dot + 1);
+    for (char &c : x) c = tolower((unsigned char)c);
+    return n[0] != '.' && (x == "png" || x == "jpg" || x == "jpeg" || x == "webp");
+}
+static void findPictures(const std::string &dir, int depth, std::vector<std::pair<time_t, std::string>> &out) {
+    DIR *d = opendir(dir.c_str());
+    if (!d) return;
+    while (dirent *e = readdir(d)) {
+        if (e->d_name[0] == '.' || out.size() >= 2000) continue;
+        const std::string path = dir + "/" + e->d_name;
+        struct stat st;
+        if (stat(path.c_str(), &st)) continue;
+        if (S_ISDIR(st.st_mode)) { if (depth < 4) findPictures(path, depth + 1, out); }
+        else if (pictureName(e->d_name)) out.push_back({st.st_mtime, path});
+    }
+    closedir(d);
+}
+void App::pictureList() {
+    std::vector<std::pair<time_t, std::string>> found;
+    for (const std::string &d : pictureDirs) findPictures(d, 0, found);
+    std::sort(found.rbegin(), found.rend()); // newest first
+    pictures.clear();
+    for (auto &p : found) pictures.push_back(p.second);
+    openPage = 0;
+    dialog = PICTURE_DIALOG;
+    loadThumbs();
+}
+void App::loadThumbs() {
+    thumbs.clear();
+    for (int i = openPage * 12; i < (int)pictures.size() && i < openPage * 12 + 12; i++) {
+        std::string bytes;
+        Image t;
+        if (!readFile(pictures[i], bytes) || !decodePicture(bytes, t, 100)) t.reset(0, 0);
+        thumbs.push_back(std::move(t));
+    }
+    changed();
+}
+void App::addPicture(const std::string &path) {
+    std::string bytes, url;
+    int w = 0, h = 0;
+    dialog = NO_DIALOG;
+    changed();
+    if (!readFile(path, bytes) || !importPicture(bytes, url, w, h)) { say("Cannot read that picture"); return; }
+    if (doc.save().size() + url.size() > (48u << 20)) { say("This design is full of pictures - start a new one"); return; }
+    edit([&] {
+        Json e = doc.newElement("image");
+        const float k = std::min({1.0f, doc.w() * 0.6f / w, doc.h() * 0.6f / h});
+        e["src"] = Json(url);
+        e["nw"] = Json(w); e["nh"] = Json(h);
+        e["w"] = Json(w * k); e["h"] = Json(h * k);
+        e["x"] = Json((doc.w() - w * k) / 2); e["y"] = Json((doc.h() - h * k) / 2);
+        doc.els().push_back(e);
+        sel = (int)doc.els().size() - 1;
+    });
+    tool = SELECT;
+}
+void App::openCrop() {
+    Json *e = selected();
+    if (!e || e->str("type") != "image") return;
+    const std::vector<Image> *levels = supported(*e) ? elementPicture(*e) : nullptr;
+    if (!levels) { say("This picture cannot be read here"); return; }
+    const Image &src = (*levels)[0];
+    const float k = std::min(820.0f / src.w, 470.0f / src.h);
+    cropW = std::max(1.0f, std::floor(src.w * k));
+    cropH = std::max(1.0f, std::floor(src.h * k));
+    cropX = std::floor((SCREEN_W - cropW) / 2);
+    cropY = std::floor(150 + (470 - cropH) / 2);
+    cropView.reset(cropW, cropH);
+    for (int y = 0; y < cropView.h; y++)
+        for (int x = 0; x < cropView.w; x++)
+            memcpy(&cropView.px[((size_t)y * cropView.w + x) * 4],
+                   &src.px[((size_t)(y * src.h / cropView.h) * src.w + x * src.w / cropView.w) * 4], 4);
+    crop = cropOf(*e);
+    dialog = CROP_DIALOG;
+    changed();
+}
+
+static const struct { const char *name, *key; double step, lo, hi; } ADJUST[] = {
+    {"Brightness", "brightness", 0.1, 0, 2}, {"Contrast", "contrast", 0.1, 0, 2}, {"Saturation", "saturate", 0.2, 0, 3},
+    {"Hue", "hue", 15, -180, 180},           {"Blur", "blur", 1, 0, 20},          {"Grayscale", "gray", 0.1, 0, 1},
+    {"Sepia", "sepia", 0.1, 0, 1}};
+void App::stepFilter(int d) {
+    if (!selected()) return;
+    edit([&] {
+        const auto &a = ADJUST[adjust];
+        Json &e = *selected();
+        const double v = std::max(a.lo, std::min(a.hi, filterValue(e, a.key) + d * a.step));
+        setFilter(e, a.key, std::round(v * 100) / 100);
+    });
+}
+void App::picturePanel(const std::function<void(float, float, float, float, const std::string &, std::function<void()>)> &add) {
+    const Json &e = *selected();
+    add(1032, 62, 90, 22, "PICTURE", nullptr);
+    add(1030, 86, 119, 40, "Crop\xE2\x80\xA6", [this] { openCrop(); });
+    add(1153, 86, 119, 40, "Reset crop", [this] { edit([this] { setCrop(*selected(), Crop()); }); });
+    auto page = [this](bool fill) {
+        edit([this, fill] {
+            Json &p = *selected();
+            const Crop c = cropOf(p);
+            const double w = p.num("nw", p.num("w")) * c.w, h = p.num("nh", p.num("h")) * c.h;
+            const double k = fill ? std::max(doc.w() / w, doc.h() / h) : std::min(doc.w() / w, doc.h() / h);
+            p["w"] = Json(w * k); p["h"] = Json(h * k); p["rot"] = Json(0);
+            p["x"] = Json((doc.w() - w * k) / 2); p["y"] = Json((doc.h() - h * k) / 2);
+        });
+    };
+    add(1030, 130, 119, 40, "Fill page", [page] { page(true); });
+    add(1153, 130, 119, 40, "Fit page", [page] { page(false); });
+    add(1032, 182, 90, 22, "FILTERS", nullptr);
+    const int preset = filterPresetOf(e);
+    auto pick = [this, preset](int d) {
+        const int n = preset < 0 ? 0 : (preset + d + FILTER_PRESETS) % FILTER_PRESETS;
+        edit([this, n] { applyFilterPreset(*selected(), n); });
+    };
+    add(1030, 206, 44, 40, "<", [pick] { pick(-1); });
+    add(1078, 206, 146, 40, preset < 0 ? "Custom" : filterPresetName(preset), nullptr);
+    add(1228, 206, 44, 40, ">", [pick] { pick(1); });
+    const int count = sizeof ADJUST / sizeof *ADJUST;
+    add(1030, 254, 44, 40, "<", [this, count] { adjust = (adjust + count - 1) % count; changed(); });
+    add(1078, 254, 146, 40, ADJUST[adjust].name, nullptr);
+    add(1228, 254, 44, 40, ">", [this, count] { adjust = (adjust + 1) % count; changed(); });
+    const double v = filterValue(e, ADJUST[adjust].key);
+    add(1030, 302, 60, 40, "\xE2\x88\x92", [this] { stepFilter(-1); });
+    add(1096, 302, 110, 40, adjust == 3 || adjust == 4 ? std::to_string((int)std::lround(v)) : std::to_string((int)std::lround(v * 100)) + "%", nullptr);
+    add(1212, 302, 60, 40, "+ ", [this] { stepFilter(1); });
+}
+
 // ---------- interface ----------
 void App::renameDesign() {
     std::string t;
@@ -544,7 +702,28 @@ void App::buildButtons() {
         add(0, 0, SCREEN_W, SCREEN_H, "", nullptr, false, BLOCK); // swallow taps outside
         add(190, 70, 900, 580, "", nullptr, false, BLOCK, 1);
         add(210, 84, 300, 40, dialog == NEW_DIALOG ? "New design" : files.empty() ? "No saved designs" : "Open", nullptr, false, HEADING, 1);
+        if (dialog == CROP_DIALOG) {
+            buttons.back().label = "Crop";
+            add(700, 84, 140, 44, "Whole picture", [this] { crop = Crop(); changed(); });
+            add(850, 84, 110, 44, "Apply", [this] {
+                dialog = NO_DIALOG;
+                if (selected()) edit([this] { setCrop(*selected(), crop); });
+                changed();
+            }, true);
+        }
         add(970, 84, 100, 44, "Close", [this] { dialog = NO_DIALOG; changed(); });
+        if (dialog == CROP_DIALOG) return;
+        if (dialog == PICTURE_DIALOG) {
+            buttons[2].label = pictures.empty() ? "No pictures found" : "Add picture";
+            for (int i = 0; i < (int)thumbs.size(); i++) {
+                const std::string path = pictures[openPage * 12 + i];
+                add(210 + i % 4 * 218, 140 + i / 4 * 142, 206, 132, path.substr(path.rfind('/') + 1), [this, path] { addPicture(path); }, false, THUMB, i);
+            }
+            if (pictures.empty()) add(230, 200, 820, 40, "Copy PNG, JPG or WebP files to switch/SudoMakeArt/pictures on the SD card", nullptr, false, LABEL);
+            if (openPage > 0) add(210, 580, 110, 48, "Previous", [this] { openPage--; loadThumbs(); });
+            if ((openPage + 1) * 12 < (int)pictures.size()) add(330, 580, 110, 48, "Next", [this] { openPage++; loadThumbs(); });
+            return;
+        }
         if (dialog == NEW_DIALOG) {
             add(206, 150, 196, 48, "Image sizes", [this] { category = 0; changed(); }, category == 0);
             add(206, 204, 196, 48, "Social & channels", [this] { category = 1; changed(); }, category == 1);
@@ -566,6 +745,7 @@ void App::buildButtons() {
     // header
     add(190, 6, 250, 44, name, [this] { renameDesign(); });
     add(448, 6, 130, 44, "+ New design", [this] { dialog = NEW_DIALOG; });
+    add(704, 6, 180, 44, "Add picture", [this] { pictureList(); });
     add(586, 6, 48, 44, "\xE2\x86\xB6", [this] { undo(); });
     add(640, 6, 48, 44, "\xE2\x86\xB7", [this] { redo(); });
     add(908, 6, 80, 44, "Open", [this] { openList(); });
@@ -595,6 +775,11 @@ void App::buildButtons() {
     // properties
     Json *e = selected();
     const std::string type = e ? e->str("type") : "";
+    if (type == "image") {
+        picturePanel([&](float x, float y, float w, float h, const std::string &label, std::function<void()> act) {
+            add(x, y, w, h, label, act, false, act ? PLAIN : h < 30 ? HEADING : LABEL);
+        });
+    } else {
     add(1032, 62, 200, 22, "COLOUR", nullptr, false, HEADING);
     const char *targets[] = {"Fill", "Outline", "Page"};
     for (int i = 0; i < 3; i++) add(1030 + i * 81, 86, 78, 40, targets[i], [this, i] { target = i; changed(); }, target == i);
@@ -603,6 +788,7 @@ void App::buildButtons() {
     else if (e) current = e->str(type == "line" || type == "path" || target == 1 ? "stroke" : "fill");
     for (int i = 0; i < 16; i++)
         add(1030 + i % 4 * 61, 132 + i / 4 * 42, 58, 39, PALETTE[i], [this, i] { paintColor(PALETTE[i]); }, current == PALETTE[i], SWATCH, i);
+    }
     auto stepper = [&](float y, const std::string &title, const std::string &value, std::function<void()> less, std::function<void()> more) {
         add(1032, y, 90, 40, title, nullptr, false, LABEL, 1);
         add(1124, y, 44, 40, "\xE2\x88\x92", less);
@@ -610,7 +796,7 @@ void App::buildButtons() {
         add(1228, y, 44, 40, "+", more);
     };
     const char *sizeName = type == "text" || (!e && tool != RECT && tool != ELLIPSE && tool != STAR) ? "Size" : "Width";
-    stepper(306, sizeName, std::to_string((int)std::lround(sizeValue())), [this] { resizeValue(-1); }, [this] { resizeValue(1); });
+    if (type != "image") stepper(306, sizeName, std::to_string((int)std::lround(sizeValue())), [this] { resizeValue(-1); }, [this] { resizeValue(1); });
     if (!e) return;
     stepper(350, "Opacity", std::to_string((int)std::lround(e->num("opacity", 1) * 100)) + "%", [this] { opacityValue(-1); }, [this] { opacityValue(1); });
     add(1032, 400, 200, 22, "ARRANGE", nullptr, false, HEADING);
@@ -732,6 +918,20 @@ bool App::draw(Image &img) {
             else { img.rect(b.x - 1, b.y - 1, b.w + 2, b.h + 2, EDGE, 13); img.rect(b.x, b.y, b.w, b.h, PANEL, 12); }
             continue;
         }
+        if (b.style == THUMB) {
+            img.rect(b.x, b.y, b.w, b.h, EDGE, 7);
+            img.rect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, BTN, 6);
+            const Image &t = thumbs[b.id];
+            const int tx = b.x + (b.w - t.w) / 2, ty = b.y + 6 + (100 - t.h) / 2;
+            for (int y = 0; y < t.h; y++)
+                for (int x = 0; x < t.w; x++) {
+                    const uint8_t *q = &t.px[((size_t)y * t.w + x) * 4];
+                    if (q[3]) img.rect(tx + x, ty + y, 1, 1, {q[0], q[1], q[2], q[3]});
+                }
+            const float tw = font.width(b.label, 13), fs = tw > b.w - 8 ? 13 * (b.w - 8) / tw : 13;
+            drawText(img, font, b.label, b.x + (b.w - font.width(b.label, fs)) / 2, b.y + b.h - 8, fs, DIM);
+            continue;
+        }
         if (b.style == SWATCH) {
             const std::string c = PALETTE[b.id];
             if (b.on) img.rect(b.x, b.y, b.w, b.h, ACC, 8);
@@ -755,7 +955,22 @@ bool App::draw(Image &img) {
         drawText(img, font, b.label, b.x + (b.w - tw) / 2, b.y + b.h / 2 + size * 0.35f - (b.sub.empty() ? 0 : 11), size, FG);
         if (!b.sub.empty()) drawText(img, font, b.sub, b.x + (b.w - font.width(b.sub, 14)) / 2, b.y + 62, 14, b.on ? WHITE : DIM);
     }
-    if (toastTime > 0) {
+    if (dialog == CROP_DIALOG) {
+        const int x0 = cropX, y0 = cropY;
+        for (int y = 0; y < cropView.h; y++)
+            for (int x = 0; x < cropView.w; x++) {
+                const uint8_t *q = &cropView.px[((size_t)y * cropView.w + x) * 4];
+                const float fx = (x + 0.5f) / cropView.w, fy = (y + 0.5f) / cropView.h;
+                const bool in = fx >= crop.x && fx <= crop.x + crop.w && fy >= crop.y && fy <= crop.y + crop.h;
+                const int k = in ? 100 : 35;
+                uint8_t *d = &img.px[((size_t)(y0 + y) * img.w + x0 + x) * 4];
+                for (int i = 0; i < 3; i++) d[i] = (q[i] * q[3] + 128 * (255 - q[3])) / 255 * k / 100;
+            }
+        const float l = cropX + crop.x * cropW, t = cropY + crop.y * cropH, r = l + crop.w * cropW, b = t + crop.h * cropH;
+        img.fill(strokePath({{{l, t}, {r, t}, {r, b}, {l, b}}}, 2, true), ACC);
+        for (Pt q : {Pt{l, t}, Pt{r, t}, Pt{r, b}, Pt{l, b}}) { img.rect(q.x - 9, q.y - 9, 18, 18, ACC, 3); img.rect(q.x - 6, q.y - 6, 12, 12, WHITE, 2); }
+    }
+    if (toastTime > 0 && dialog != CROP_DIALOG) {
         const float tw = font.width(toast, 18);
         const float x = CX + (CW - tw) / 2;
         img.rect(x - 17, CY + CH - 55, tw + 34, 40, EDGE, 8);

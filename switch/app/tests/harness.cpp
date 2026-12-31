@@ -1,5 +1,6 @@
 // Drives the editor with simulated fingers and checks what ends up in the design.
 #include "app.hpp"
+#include <sys/stat.h>
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
@@ -8,6 +9,7 @@ static int fails = 0;
 #define CHECK(x) do { if (!(x)) { printf("FAIL line %d: %s\n", __LINE__, #x); fails++; } } while (0)
 
 int main() {
+    setvbuf(stdout, nullptr, _IONBF, 0);
     Font font;
     CHECK(font.loadFile("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"));
     if (system("rm -rf /tmp/sma-test")) return 1;
@@ -106,6 +108,57 @@ int main() {
     CHECK(d.load("{\"w\":10,\"h\":10,\"bg\":\"#fff\",\"els\":[{\"type\":\"path\",\"pts\":[1,[2]]},{\"type\":\"image\"}]}"));
     Image small; small.reset(10, 10);
     renderPage(small, d, font, 0, 0, 1, true);
+
+    // add a picture from the card, filter it and crop it with fingers
+    {
+        if (system("mkdir -p /tmp/sma-test/pictures/sub")) return 1;
+        Image photo;
+        photo.reset(800, 500);
+        for (int y = 0; y < 500; y++)
+            for (int x = 0; x < 800; x++) photo.rect(x, y, 1, 1, {(uint8_t)(x * 255 / 800), (uint8_t)(y * 255 / 500), 180, 255});
+        photo.fill({ellipse(400, 250, 130, 130)}, {250, 204, 21, 255});
+        CHECK(photo.savePNG("/tmp/sma-test/pictures/sub/photo.png"));
+        app.pictureDirs = {"/tmp/sma-test/pictures"};
+        press("+ New design");
+        press("Square");
+        press("Add picture");
+        app.draw(screen);
+        screen.savePNG("design/add-picture.png");
+        press("photo.png");
+        CHECK(n() == 1 && app.doc.els()[0].str("type") == "image" && app.doc.els()[0].num("nw") == 800);
+        CHECK(app.doc.els()[0].str("src").compare(0, 16, "data:image/jpeg;") == 0); // opaque pictures are stored as JPEG
+        CHECK(app.doc.els()[0].find("src")->blob != nullptr);
+        tap(1250, 226); // the preset arrow: first preset after None
+        app.draw(screen);
+        CHECK(app.doc.els()[0].find("fl") && app.doc.els()[0].find("fl")->num("gray") == 1);
+        screen.savePNG("design/picture.png");
+        const double w0 = app.doc.els()[0].num("w");
+        press("Crop\xE2\x80\xA6");
+        app.draw(screen);
+        const float k = std::min(820.0f / 800, 470.0f / 500), cw = std::floor(800 * k), ch = std::floor(500 * k);
+        const float cx = std::floor((1280 - cw) / 2), cy = std::floor(150 + (470 - ch) / 2);
+        dragTo(cx, cy, cx + cw / 4, cy + ch / 5);
+        app.draw(screen);
+        screen.savePNG("design/crop.png");
+        press("Apply");
+        const Json &e = app.doc.els()[0];
+        CHECK(e.find("crop") && std::fabs(e.find("crop")->num("x") - 0.25) < 0.01);
+        CHECK(std::fabs(e.num("w") - w0 * 0.75) < 2);
+        press("\xE2\x86\xB6");
+        CHECK(!app.doc.els()[0].find("crop"));
+        press("\xE2\x86\xB7");
+        press("Export PNG");
+        app.shutdown();
+        App again("/tmp/sma-test", font, kb); // the picture survives a restart
+        CHECK(again.doc.els().size() == 1 && supported(again.doc.els()[0]) && elementPicture(again.doc.els()[0]));
+
+        // EXIF "rotate 90" turns a wide JPEG tall; junk is refused
+        std::string url;
+        int w = 0, h = 0;
+        Image out;
+        for (const char *bad : {"", "\x89PNG\r\n\x1a\n but not really a picture", "\xff\xd8\xff\xe1 truncated jpeg", "RIFF1234WEBPjunk"})
+            CHECK(!importPicture(bad, url, w, h) && !decodePicture(bad, out));
+    }
 
     printf(fails ? "%d check(s) failed\n" : "all checks passed\n", fails);
     return fails != 0;

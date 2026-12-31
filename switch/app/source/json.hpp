@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -14,6 +15,8 @@ struct Json {
     bool b = false;
     double n = 0;
     std::string s;
+    // Long strings (pictures) are shared, so copying the tree for undo stays cheap.
+    std::shared_ptr<const std::string> blob;
     std::vector<Json> a;
     std::vector<std::pair<std::string, Json>> o;
 
@@ -22,7 +25,18 @@ struct Json {
     Json(double v) : type(NUM), n(v) {}
     Json(int v) : type(NUM), n(v) {}
     Json(const char *v) : type(STR), s(v) {}
-    Json(const std::string &v) : type(STR), s(v) {}
+    Json(const std::string &v) : type(STR), s(v) { share(); }
+    const std::string &text() const { return blob ? *blob : s; }
+    void share() {
+        if (s.size() > 1024) { blob = std::make_shared<const std::string>(std::move(s)); s.clear(); }
+    }
+    bool operator==(const Json &r) const {
+        return type == r.type && b == r.b && n == r.n && (blob && blob == r.blob ? true : text() == r.text()) && a == r.a && o == r.o;
+    }
+    void erase(const std::string &k) {
+        for (size_t i = 0; i < o.size(); i++)
+            if (o[i].first == k) { o.erase(o.begin() + i); return; }
+    }
     static Json array() { Json j; j.type = ARR; return j; }
     static Json object() { Json j; j.type = OBJ; return j; }
 
@@ -42,7 +56,7 @@ struct Json {
     }
     std::string str(const std::string &k, const std::string &d = "") const {
         const Json *j = find(k);
-        return j && j->type == STR ? j->s : d;
+        return j && j->type == STR ? j->text() : d;
     }
     bool flag(const std::string &k) const {
         const Json *j = find(k);
@@ -64,7 +78,7 @@ struct Json {
         case NUL: out += "null"; break;
         case BOOL: out += b ? "true" : "false"; break;
         case NUM: { char t[32]; snprintf(t, sizeof t, "%.12g", std::isfinite(n) ? n : 0.0); out += t; break; }
-        case STR: quote(s, out); break;
+        case STR: quote(text(), out); break;
         case ARR:
             out += '[';
             for (size_t i = 0; i < a.size(); i++) { if (i) out += ','; a[i].dump(out); }
@@ -158,7 +172,12 @@ private:
                 return *p++ == close;
             }
         }
-        if (*p == '"') { v.type = STR; return string(p, end, v.s); }
+        if (*p == '"') {
+            v.type = STR;
+            if (!string(p, end, v.s)) return false;
+            v.share();
+            return true;
+        }
         if (!strncmp_(p, end, "true")) { v = Json(true); return true; }
         if (!strncmp_(p, end, "false")) { v = Json(false); return true; }
         if (!strncmp_(p, end, "null")) { v = Json(); return true; }
