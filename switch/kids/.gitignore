@@ -1,0 +1,5 @@
+tests/harness
+*.elf
+*.nacp
+*.nro
+www/
